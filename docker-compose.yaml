@@ -2,6 +2,7 @@ include:
     - path: ./API-skinport/docker-compose.yml
       env_file: ./API-skinport/.env
     - path: ./vaultwarden/docker-compose.yml
+      env_file: ./vaultwarden/.env
 
 services:
     traefik:
