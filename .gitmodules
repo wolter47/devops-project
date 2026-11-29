@@ -1,0 +1,3 @@
+[submodule "API-skinport"]
+	path = API-skinport
+	url = https://github.com/wolter47/API-skinport.git
