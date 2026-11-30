@@ -3,31 +3,4 @@ include:
       env_file: ./API-skinport/.env
     - path: ./vaultwarden/docker-compose.yml
       env_file: ./vaultwarden/.env
-
-services:
-    traefik:
-        image: traefik:latest
-        ports:
-            - "80:80"
-            - "443:443"
-            - "8080:8080"
-        restart: unless-stopped
-        command:
-            - --providers.docker=true
-            - --providers.docker.exposedbydefault=false
-            - --providers.docker.network=proxy
-            - --entrypoints.web.address=:80
-            - --entrypoints.web.http.redirections.entrypoint.to=websecure
-            - --entrypoints.web.http.redirections.entrypoint.scheme=https
-            - --entrypoints.websecure.address=:443
-            - --api.dashboard=true
-            - --api.insecure=true
-            - --log.level=INFO
-            - --accesslog=true
-        volumes:
-            - /var/run/docker.sock:/var/run/docker.sock:ro
-        networks: [proxy]
-
-networks:
-    proxy:
-        external: true
+    - path: ./traefik/docker-compose.yml
