@@ -20,7 +20,7 @@ services:
             - --accesslog=true
         volumes:
             - /var/run/docker.sock:/var/run/docker.sock:ro
-            - ./traefik/users:/etc/traefik/users:ro
+            - ./users:/etc/traefik/users:ro
         labels:
             traefik.enable: "true"
             traefik.http.middlewares.basis-auth.basicauth.usersfile: "/etc/traefik/users"
