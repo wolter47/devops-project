@@ -11,8 +11,7 @@ services:
         volumes:
             - seafile_db_data:/var/lib/mysql
         healthcheck:
-            test:
-                ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+            test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
             interval: 10s
             timeout: 5s
             retries: 10
@@ -24,6 +23,8 @@ services:
         container_name: seafile-cache
         image: redis:7.4.6-alpine
         restart: unless-stopped
+        volumes:
+            - seafile_redis_data:/data
         networks: [seafilenet]
         command: ["redis-server", "--save", "", "--appendonly", "no"]
         healthcheck:
@@ -108,3 +109,4 @@ networks:
 volumes:
     seafile_data:
     seafile_db_data:
+    seafile_redis_data:
