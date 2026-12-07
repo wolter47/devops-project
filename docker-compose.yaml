@@ -3,4 +3,6 @@ include:
       env_file: ./API-skinport/.env
     - path: ./vaultwarden/docker-compose.yml
       env_file: ./vaultwarden/.env
+    - path: ./seafile/docker-compose.yml
+      env_file: ./seafile/.env
     - path: ./traefik/docker-compose.yml
