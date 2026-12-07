@@ -1,19 +1,47 @@
 services:
     vaultwarden:
-        container_name: ${VAULTWARDEN_HOSTAME}
+        container_name: vaultwarden
         image: vaultwarden/server:1.34.3
         restart: unless-stopped
+        env_file: .env
+        environment:
+            DOMAIN: ${VAULTWARDEN_DOMAIN}
+            SIGNUPS_ALLOWED: "false"
+            INVITATIONS_ALLOWED: "true"
+            SIGNUPS_VERIFY: "true"
+            SHOW_PASSWORD_HINT: "false"
+            ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
+        volumes:
+            - vaultwarden_data:/data
         labels:
             traefik.enable: "true"
             traefik.docker.network: "proxy"
-            traefik.http.routers.vaultwarden.rule: "Host(`vault.localhost`)"
+            traefik.http.services.vaultwarden.loadbalancer.server.port: "80"
+
+            # --- hoofdroute ---
+            traefik.http.routers.vaultwarden.rule: "Host(`${VAULTWARDEN_HOSTNAME}`)"
             traefik.http.routers.vaultwarden.entrypoints: "websecure"
             traefik.http.routers.vaultwarden.tls: "true"
-            traefik.http.services.vaultwarden.loadbalancer.server.port: "443"
-            traefik.http.routers.vaultwarden.middlewares: "basis-auth@docker"
-        volumes:
-            - vaultwarden_data:/data
+            traefik.http.routers.vaultwarden.service: "vaultwarden"
+            traefik.http.routers.vaultwarden.middlewares: "vw-ratelimit@docker,vw-headers@docker"
+
+            # --- /admin ---
+            traefik.http.routers.vw-admin.rule: "Host(`${VAULTWARDEN_HOSTNAME}`) && PathPrefix(`/admin`)"
+            traefik.http.routers.vw-admin.priority: "20"
+            traefik.http.routers.vw-admin.entrypoints: "websecure"
+            traefik.http.routers.vw-admin.tls: "true"
+            traefik.http.routers.vw-admin.service: "vaultwarden"
+            traefik.http.routers.vw-admin.middlewares: "basis-auth@docker,vw-ratelimit@docker"
+
+            # --- middleware-definities ---
+            traefik.http.middlewares.vw-ratelimit.ratelimit.average: "60"
+            traefik.http.middlewares.vw-ratelimit.ratelimit.burst: "30"
+            traefik.http.middlewares.vw-headers.headers.stsSeconds: "31536000"
+            traefik.http.middlewares.vw-headers.headers.stsIncludeSubdomains: "true"
+            traefik.http.middlewares.vw-headers.headers.contentTypeNosniff: "true"
+            traefik.http.middlewares.vw-headers.headers.frameDeny: "true"
         networks: [proxy]
+
 volumes:
     vaultwarden_data:
 networks:

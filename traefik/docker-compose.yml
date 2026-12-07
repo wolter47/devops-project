@@ -7,17 +7,26 @@ services:
             - "8080:8080"
         restart: unless-stopped
         command:
-            - --entrypoints.websecure.http.middlewares=basis-auth@docker
-            - --providers.docker=true
-            - --providers.docker.exposedbydefault=false
-            - --providers.docker.network=proxy
-            - --entrypoints.web.address=:80
-            - --entrypoints.web.http.redirections.entrypoint.to=websecure
-            - --entrypoints.web.http.redirections.entrypoint.scheme=https
-            - --entrypoints.websecure.address=:443
-            - --api.dashboard=true
-            - --log.level=INFO
-            - --accesslog=true
+            # EntryPoints
+            - "--entrypoints.web.address=:80"
+            - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+            - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+            - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
+            - "--entrypoints.websecure.address=:443"
+            - "--entrypoints.websecure.http.tls=true"
+
+            # Providers
+            - "--providers.docker=true"
+            - "--providers.docker.exposedbydefault=false"
+            - "--providers.docker.network=proxy"
+
+            # API & Dashboard
+            - "--api.dashboard=true"
+            - "--api.insecure=false"
+
+            # Observability
+            - "--log.level=INFO"
+            - "--accesslog=true"
         volumes:
             - /var/run/docker.sock:/var/run/docker.sock:ro
             - ./users:/etc/traefik/users:ro
