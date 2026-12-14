@@ -1,14 +1,3 @@
-/* ------------------------------------------------------------------
-   Infopagina bij de self-hosted setup.
-
-   Opgezet als technisch document, niet als dashboard. Twee families:
-   een serif voor lopende tekst, mono voor alles wat letterlijk in een
-   configuratiebestand staat. Eén accentkleur. Geen afgeronde hoeken en
-   geen kaders met schaduw: scheiding gebeurt met haarlijnen, zoals in
-   drukwerk. De sectienummers hangen in de linkermarge, zodat de kolom
-   lopende tekst smal genoeg blijft om prettig te lezen.
-   ------------------------------------------------------------------ */
-
 :root {
     color-scheme: light;
 
@@ -22,9 +11,9 @@
     --accent: #9a3b28;
 
     --serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --mono:
+        ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
-    /* marge waarin de sectienummers hangen */
     --gutter: 5.25rem;
 }
 
@@ -52,10 +41,6 @@ body {
     background: #e9e2cd;
 }
 
-/* ---------- kop ---------- */
-
-/* De kop trekt de marge in en loopt dus over de volle breedte, terwijl
-   de tekst eronder ingesprongen blijft staan. */
 .topbar {
     display: flex;
     align-items: baseline;
@@ -79,7 +64,6 @@ body {
     letter-spacing: -0.012em;
 }
 
-/* Een zetterstekentje naast de titel: klein, vierkant, stil. */
 .pulse {
     flex: none;
     width: 9px;
@@ -92,8 +76,6 @@ body {
     font: 400 0.78rem/1.5 var(--mono);
 }
 
-/* ---------- secties ---------- */
-
 section {
     counter-increment: section;
     margin-top: 2.75rem;
@@ -101,7 +83,6 @@ section {
     border-top: 1px solid var(--rule);
 }
 
-/* De kop heeft al een zware lijn; geen tweede eronder. */
 section:first-of-type {
     margin-top: 2.25rem;
     padding-top: 0;
@@ -150,18 +131,12 @@ a:hover {
     text-decoration-color: var(--accent);
 }
 
-/* Mono tegen serif geeft genoeg contrast; een kadertje eromheen is
-   ruis die je in drukwerk ook niet zet. */
 code,
 .mono {
     font-family: var(--mono);
     font-size: 0.86em;
     font-variant-ligatures: none;
 }
-
-/* ---------- schema ---------- */
-
-/* Figuur tussen twee haarlijnen, zoals een plaat in een boek. */
 .schema {
     margin: 0.4rem 0 0;
     padding: 1.5rem 0 0;
@@ -185,10 +160,6 @@ code,
     line-height: 1.55;
 }
 
-/* ---------- tabellen ---------- */
-
-/* Enkel horizontale lijnen, zwaarder boven- en onderaan. Geen
-   zebrastrepen, geen verticale randen. */
 table {
     width: 100%;
     margin: 0.4rem 0 0;
@@ -233,11 +204,6 @@ td.mono {
     white-space: nowrap;
     color: var(--ink);
 }
-
-/* ---------- labels ---------- */
-
-/* Een vierkant merkteken plus mono-tekst, zoals een vlaggetje in de
-   kantlijn. Leest in een tabelkolom rustiger dan een gekleurde pil. */
 .tag {
     display: inline-flex;
     align-items: center;
@@ -263,10 +229,6 @@ td.mono {
     color: var(--accent);
 }
 
-/* ---------- begrippen ---------- */
-
-/* Een begrippenlijst: term links, uitleg rechts, gescheiden door lijnen.
-   Zes losse kaarten naast elkaar zouden hier alleen ruis toevoegen. */
 .cards {
     margin: 0.3rem 0 0;
     border-top: 1px solid var(--rule-dark);
@@ -296,9 +258,6 @@ td.mono {
     font-size: 0.97rem;
 }
 
-/* ---------- lijsten ---------- */
-
-/* Het label hangt links, de tekst staat rechts uitgelijnd met de rest. */
 ul.plain {
     margin: 0.3rem 0 0;
     padding: 0;
@@ -320,8 +279,6 @@ ul.plain li:last-child {
     border-bottom: 1px solid var(--rule-dark);
 }
 
-/* ---------- boomstructuur ---------- */
-
 pre.tree {
     margin: 0.4rem 0 0;
     padding: 1.3rem 1.4rem;
@@ -333,13 +290,10 @@ pre.tree {
     overflow-x: auto;
 }
 
-/* Vet in mono oogt klonterig; donkerder inkt leest rustiger. */
 pre.tree b {
     color: var(--ink);
     font-weight: 400;
 }
-
-/* ---------- voet ---------- */
 
 footer {
     margin-top: 3.5rem;
@@ -353,8 +307,6 @@ footer p {
     color: var(--ink-faint);
     font-size: 0.86rem;
 }
-
-/* ---------- smal scherm ---------- */
 
 @media (max-width: 48rem) {
     :root {
@@ -371,7 +323,6 @@ footer p {
         padding-top: 2.25rem;
     }
 
-    /* Het nummer kan niet meer in de marge hangen: boven de kop dan. */
     h2::before {
         position: static;
         display: block;
@@ -390,8 +341,6 @@ footer p {
         min-width: 42rem;
     }
 }
-
-/* ---------- print ---------- */
 
 @media print {
     body {
