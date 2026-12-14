@@ -19,3 +19,6 @@ include:
       env_file:
           - ./.env
           - ./vaultwarden/.env
+    - path: ./jellyfin/docker-compose.yml
+      env_file:
+          - ./.env
