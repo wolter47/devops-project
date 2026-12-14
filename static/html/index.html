@@ -5,851 +5,1107 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta
             name="description"
-            content="Toelichting bij een self-hosted Docker-setup achter een Traefik reverse proxy."
+            content="Informatieblad bij een self-hosted Docker-setup achter een Traefik reverse proxy, bereikbaar via een Cloudflare-tunnel zonder open poorten."
         />
-        <title>Setup &middot; self-hosted omgeving</title>
+        <title>Informatieblad &middot; self-hosted setup</title>
         <link rel="stylesheet" href="styles.css" />
     </head>
     <body>
-        <header class="topbar">
-            <div class="brand">
-                <span class="pulse" aria-hidden="true"></span>
+        <div class="sheet">
+            <header class="masthead">
                 <h1>Self-hosted setup</h1>
-            </div>
-            <div class="topbar__right">
-                <span class="js-domain">numbis.com</span> &middot; 8 containers
-                &middot; 5 publieke diensten
-            </div>
-        </header>
+                <p class="masthead__meta">
+                    <b class="js-domain">numbis.com</b>
+                    Informatieblad &middot; Docker &middot; Traefik &middot;
+                    Borg
+                </p>
+            </header>
+        </div>
 
-        <section>
-            <h2>Waar je naar kijkt</h2>
-            <p class="lede">
-                Alles hieronder draait als Docker-containers op hardware die ik
-                zelf beheer, bij mij thuis. Er staat geen enkele poort open: de
-                verbinding met het internet wordt van binnenuit opgezet. Achter
-                die tunnel verdeelt één reverse proxy het verkeer over
-                subdomeinen, met een certificaat dat hij zelf aanvraagt en
-                vernieuwt. De databases zitten op gesloten netwerken en zijn van
-                buitenaf niet te bereiken. Deze pagina is er zodat ik niet moet
-                uitleggen hoe het in elkaar zit &mdash; dat staat hier.
-            </p>
-            <p>
-                De volledige configuratie staat in één Git-repository. Een push
-                naar <code>master</code> rolt de nieuwe versie uit op de server,
-                en elke nacht gaat er een versleutelde backup weg waarvan het
-                terugzetten getest is. Geen van beide vraagt nog handwerk.
-            </p>
-        </section>
+        <div class="sheet">
+            <dl class="keyfacts">
+                <div>
+                    <dt>Containers</dt>
+                    <dd>8</dd>
+                </div>
+                <div>
+                    <dt>Publieke diensten</dt>
+                    <dd>5</dd>
+                </div>
+                <div>
+                    <dt>Open poorten</dt>
+                    <dd>0</dd>
+                </div>
+                <div>
+                    <dt>Backup</dt>
+                    <dd>03:00 <span>dagelijks</span></dd>
+                </div>
+            </dl>
 
-        <section>
-            <h2>Schema</h2>
-            <p class="lede">
-                Diensten en netwerken. Gestreepte kaders zijn Docker-netwerken.
-            </p>
+            <section>
+                <div class="rail">Inleiding</div>
+                <div>
+                    <h2>Waar je naar kijkt</h2>
+                    <p class="intro">
+                        Alles hieronder draait als Docker-containers op hardware
+                        die ik zelf beheer, bij mij thuis. Er staat geen enkele
+                        poort open: de verbinding met het internet wordt van
+                        binnenuit opgezet. Achter die tunnel verdeelt één
+                        reverse proxy het verkeer over subdomeinen, met een
+                        certificaat dat hij zelf aanvraagt en vernieuwt. De
+                        databases zitten op gesloten netwerken en zijn van
+                        buitenaf niet te bereiken.
+                    </p>
+                    <p>
+                        De volledige configuratie staat in één Git-repository.
+                        Een push naar <code>master</code> rolt de nieuwe versie
+                        uit op de server, en elke nacht schrijft Borg een
+                        versleuteld archief weg waarvan het terugzetten
+                        wekelijks automatisch getest wordt. Geen van beide
+                        vraagt nog handwerk. Deze pagina bestaat zodat ik niet
+                        hoef uit te leggen hoe het in elkaar zit &mdash; dat
+                        staat hier.
+                    </p>
+                </div>
+            </section>
 
-            <figure class="schema">
-                <svg
-                    viewBox="0 0 960 620"
-                    role="img"
-                    aria-labelledby="schema-title schema-desc"
-                    xmlns="http://www.w3.org/2000/svg"
-                >
-                    <title id="schema-title">
-                        Netwerk- en dienstenschema van de setup
-                    </title>
-                    <desc id="schema-desc">
-                        Er staat geen poort open op de host. De container
-                        cloudflared zet zelf een uitgaande tunnel op naar
-                        Cloudflare; al het publieke verkeer komt daarlangs
-                        binnen en gaat eerst naar Traefik. Traefik verdeelt het
-                        over vier diensten op het proxy-netwerk: de infopagina,
-                        Vaultwarden, Jellyfin en de Skinport-webapp. Jellyfin
-                        leest zijn media uit een read-only mount. De
-                        Skinport-webapp praat op het interne dbnet-netwerk met
-                        een MySQL-database; de scanner zit op datzelfde netwerk
-                        en haalt daarnaast via het default-netwerk data op bij
-                        de Skinport-API.
-                    </desc>
-
-                    <defs>
-                        <marker
-                            id="arrow"
-                            viewBox="0 0 10 10"
-                            refX="9"
-                            refY="5"
-                            markerWidth="6"
-                            markerHeight="6"
-                            orient="auto-start-reverse"
+            <section>
+                <div class="rail">Topologie</div>
+                <div>
+                    <h2>Schema</h2>
+                    <figure class="schema">
+                        <svg
+                            viewBox="0 0 960 620"
+                            role="img"
+                            aria-labelledby="schema-title schema-desc"
+                            xmlns="http://www.w3.org/2000/svg"
                         >
-                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#8c8779" />
-                        </marker>
-                    </defs>
+                            <title id="schema-title">
+                                Netwerk- en dienstenschema van de setup
+                            </title>
+                            <desc id="schema-desc">
+                                Er staat geen poort open op de host. De
+                                container cloudflared zet zelf een uitgaande
+                                tunnel op naar Cloudflare; al het publieke
+                                verkeer komt daarlangs binnen en gaat eerst naar
+                                Traefik. Traefik verdeelt het over vier diensten
+                                op het proxy-netwerk: de infopagina,
+                                Vaultwarden, Jellyfin en de Skinport-webapp.
+                                Jellyfin leest zijn media uit een read-only
+                                mount. De Skinport-webapp praat op het interne
+                                dbnet-netwerk met een MySQL-database; de scanner
+                                zit op datzelfde netwerk en haalt daarnaast via
+                                het default-netwerk data op bij de Skinport-API.
+                            </desc>
 
-                    <g
-                        font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
-                        font-size="13"
-                    >
-                        <rect
-                            x="400"
-                            y="14"
-                            width="160"
-                            height="38"
-                            rx="8"
-                            fill="#f2f0e8"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="480"
-                            y="38"
-                            fill="#1b1a17"
-                            text-anchor="middle"
-                            font-weight="600"
-                        >
-                            Internet
-                        </text>
+                            <defs>
+                                <marker
+                                    id="arrow"
+                                    viewBox="0 0 10 10"
+                                    refX="9"
+                                    refY="5"
+                                    markerWidth="5"
+                                    markerHeight="5"
+                                    orient="auto-start-reverse"
+                                >
+                                    <path
+                                        d="M 0 0 L 10 5 L 0 10 z"
+                                        fill="#9aa0a8"
+                                    />
+                                </marker>
+                            </defs>
 
-                        <path
-                            d="M 480 52 V 118"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-                        <text x="492" y="86" fill="#6b6760" font-size="11">
-                            via Cloudflare
-                        </text>
-
-                        <rect
-                            x="30"
-                            y="94"
-                            width="900"
-                            height="258"
-                            rx="10"
-                            fill="none"
-                            stroke="#c6c1b4"
-                            stroke-dasharray="5 4"
-                        />
-                        <text x="42" y="113" fill="#6b6760" font-size="11">
-                            proxy
-                        </text>
-
-                        <rect
-                            x="370"
-                            y="124"
-                            width="220"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="384"
-                            y="148"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            cloudflared
-                        </text>
-                        <text x="384" y="166" fill="#6b6760" font-size="10.5">
-                            tunnel, van binnenuit opgezet
-                        </text>
-
-                        <path
-                            d="M 480 178 V 206"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-
-                        <rect
-                            x="42"
-                            y="212"
-                            width="876"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="56"
-                            y="236"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            traefik
-                        </text>
-                        <text x="56" y="254" fill="#6b6760" font-size="10.5">
-                            reverse proxy &middot; wildcard-certificaat via
-                            DNS-01
-                        </text>
-                        <text
-                            x="904"
-                            y="243"
-                            fill="#6b6760"
-                            font-size="11"
-                            text-anchor="end"
-                        >
-                            leest de docker-socket read-only
-                        </text>
-
-                        <path
-                            d="M 144 266 V 284"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-                        <path
-                            d="M 368 266 V 284"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-                        <path
-                            d="M 592 266 V 284"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-                        <path
-                            d="M 816 266 V 284"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-
-                        <rect
-                            x="42"
-                            y="290"
-                            width="204"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="56"
-                            y="313"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            info
-                        </text>
-                        <text x="56" y="331" fill="#6b6760" font-size="10.5">
-                            nginx &middot; deze pagina
-                        </text>
-
-                        <rect
-                            x="266"
-                            y="290"
-                            width="204"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="280"
-                            y="313"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            vaultwarden
-                        </text>
-                        <text x="280" y="331" fill="#6b6760" font-size="10.5">
-                            wachtwoordmanager
-                        </text>
-
-                        <rect
-                            x="490"
-                            y="290"
-                            width="204"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="504"
-                            y="313"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            jellyfin
-                        </text>
-                        <text x="504" y="331" fill="#6b6760" font-size="10.5">
-                            mediaserver
-                        </text>
-
-                        <rect
-                            x="714"
-                            y="290"
-                            width="204"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#9a3b28"
-                            stroke-opacity="0.6"
-                        />
-                        <text
-                            x="728"
-                            y="313"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            skinport-web
-                        </text>
-                        <text x="728" y="331" fill="#9a3b28" font-size="10.5">
-                            eigen app &middot; basic auth
-                        </text>
-
-                        <path
-                            d="M 592 344 V 386"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-                        <rect
-                            x="490"
-                            y="392"
-                            width="204"
-                            height="50"
-                            rx="8"
-                            fill="#f2f0e8"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="504"
-                            y="414"
-                            fill="#1b1a17"
-                            font-size="12"
-                            font-weight="600"
-                        >
-                            jellyfin/media
-                        </text>
-                        <text x="504" y="431" fill="#6b6760" font-size="10.5">
-                            read-only gemount
-                        </text>
-
-                        <rect
-                            x="700"
-                            y="372"
-                            width="230"
-                            height="172"
-                            rx="10"
-                            fill="none"
-                            stroke="#c6c1b4"
-                            stroke-dasharray="5 4"
-                        />
-                        <text x="712" y="391" fill="#6b6760" font-size="11">
-                            dbnet &middot; internal
-                        </text>
-
-                        <path
-                            d="M 816 344 V 396"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-
-                        <rect
-                            x="712"
-                            y="402"
-                            width="206"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="726"
-                            y="425"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            skinport-db
-                        </text>
-                        <text x="726" y="443" fill="#6b6760" font-size="10.5">
-                            MySQL &middot; prijsgeschiedenis
-                        </text>
-
-                        <path
-                            d="M 816 456 V 470"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-
-                        <rect
-                            x="712"
-                            y="476"
-                            width="206"
-                            height="54"
-                            rx="8"
-                            fill="#ffffff"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="726"
-                            y="499"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            skinport-scanner
-                        </text>
-                        <text x="726" y="517" fill="#6b6760" font-size="10.5">
-                            node &middot; websocket
-                        </text>
-
-                        <path
-                            d="M 712 503 H 294"
-                            stroke="#8c8779"
-                            stroke-width="1.5"
-                            fill="none"
-                            marker-end="url(#arrow)"
-                        />
-                        <text x="420" y="494" fill="#6b6760" font-size="11">
-                            default &middot; enkel uitgaand
-                        </text>
-
-                        <rect
-                            x="60"
-                            y="476"
-                            width="220"
-                            height="54"
-                            rx="8"
-                            fill="#f2f0e8"
-                            stroke="#c6c1b4"
-                        />
-                        <text
-                            x="74"
-                            y="499"
-                            fill="#1b1a17"
-                            font-size="12.5"
-                            font-weight="600"
-                        >
-                            api.skinport.com
-                        </text>
-                        <text x="74" y="517" fill="#6b6760" font-size="10.5">
-                            extern
-                        </text>
-
-                        <text x="30" y="592" fill="#6b6760" font-size="11">
-                            Geen enkele poort op de host is van buitenaf
-                            bereikbaar.
-                        </text>
-                    </g>
-                </svg>
-                <figcaption>
-                    Acht containers, drie netwerken. Er staat geen poort open op
-                    de host: cloudflared zet de tunnel van binnenuit op, en
-                    alles wat publiek is passeert daarna Traefik. Traefik kan
-                    uitsluitend bij containers op het
-                    <span class="mono">proxy</span>-netwerk, dus een dienst die
-                    daar niet op zit kan nooit per ongeluk publiek worden.
-                    <span class="mono">dbnet</span> is internal en heeft geen
-                    route naar het internet; de scanner zit daarnaast op
-                    <span class="mono">default</span> en haalt enkel daarlangs
-                    data op bij de Skinport-API.
-                </figcaption>
-            </figure>
-        </section>
-
-        <section>
-            <h2>Publieke diensten</h2>
-            <table>
-                <caption>
-                    Alles achter één reverse proxy, gesplitst per subdomein.
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Adres</th>
-                        <th scope="col">Container</th>
-                        <th scope="col">Waarvoor</th>
-                        <th scope="col">Afscherming</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td class="mono">
-                            info.<span class="js-domain">numbis.com</span>
-                        </td>
-                        <td class="mono">info</td>
-                        <td>Deze pagina: uitleg bij de setup.</td>
-                        <td><span class="tag">publiek, bewust</span></td>
-                    </tr>
-                    <tr>
-                        <td class="mono">
-                            vault.<span class="js-domain">numbis.com</span>
-                        </td>
-                        <td class="mono">vaultwarden</td>
-                        <td>
-                            Mijn wachtwoordmanager. Registratie staat uit, enkel
-                            op uitnodiging.
-                        </td>
-                        <td>
-                            <span class="tag tag--auth"
-                                >eigen login + admin-token</span
+                            <g
+                                font-family="'Arial Narrow', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+                                font-size="12"
                             >
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="mono">
-                            jellyfin.<span class="js-domain">numbis.com</span>
-                        </td>
-                        <td class="mono">jellyfin</td>
-                        <td>
-                            Mediaserver voor mijn eigen filmcollectie, ook
-                            bruikbaar vanaf de tv en de telefoon.
-                        </td>
-                        <td>
-                            <span class="tag tag--auth">eigen login</span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="mono">
-                            skinport.<span class="js-domain">numbis.com</span>
-                        </td>
-                        <td class="mono">skinport-web</td>
-                        <td>
-                            Zelfgeschreven app. Leest een live sale feed uit en
-                            geeft listings een score op basis van hun
-                            prijsgeschiedenis.
-                        </td>
-                        <td>
-                            <span class="tag tag--auth">basic auth</span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="mono">
-                            traefik.<span class="js-domain">numbis.com</span>
-                        </td>
-                        <td class="mono">traefik</td>
-                        <td>
-                            Dashboard van de proxy: welke routers, services en
-                            certificaten er bestaan.
-                        </td>
-                        <td>
-                            <span class="tag tag--auth">basic auth</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
+                                <!-- internet -->
+                                <rect
+                                    x="400"
+                                    y="14"
+                                    width="160"
+                                    height="38"
+                                    fill="#f4f5f8"
+                                    stroke="#e2e5ea"
+                                    rx="4"
+                                />
+                                <text
+                                    x="480"
+                                    y="38"
+                                    fill="#15181d"
+                                    text-anchor="middle"
+                                    font-weight="700"
+                                >
+                                    Internet
+                                </text>
 
-        <section>
-            <h2>Niet publiek</h2>
-            <table>
-                <caption>
-                    Deze containers hebben geen router in Traefik en zijn van
-                    buitenaf niet bereikbaar.
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Container</th>
-                        <th scope="col">Netwerk</th>
-                        <th scope="col">Waarvoor</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td class="mono">cloudflared</td>
-                        <td class="mono">proxy</td>
-                        <td>
-                            Houdt de tunnel open naar Cloudflare en geeft het
-                            verkeer door aan Traefik. De enige ingang, en zelf
-                            niet aanspreekbaar.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="mono">skinport-db</td>
-                        <td class="mono">dbnet</td>
-                        <td>
-                            MySQL met de prijsgeschiedenis per item over 24u, 7,
-                            30 en 90 dagen.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="mono">skinport-scanner</td>
-                        <td class="mono">dbnet + default</td>
-                        <td>
-                            Node-proces op de websocket van Skinport. Schrijft
-                            prijsgeschiedenis weg en post nieuwe listings naar
-                            de webapp.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
+                                <path
+                                    d="M 480 52 V 118"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+                                <text
+                                    x="492"
+                                    y="86"
+                                    fill="#8f949b"
+                                    font-size="10.5"
+                                >
+                                    via Cloudflare
+                                </text>
 
-        <section>
-            <h2>Netwerken</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">Netwerk</th>
-                        <th scope="col">Type</th>
-                        <th scope="col">Wie erop zit, en waarom</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td class="mono">proxy</td>
-                        <td><span class="tag">external</span></td>
-                        <td>
-                            Cloudflared, Traefik en de publieke diensten. Buiten
-                            dit netwerk kan Traefik niets bereiken, dus een
-                            container die hier niet op zit kan nooit per ongeluk
-                            publiek worden.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="mono">dbnet</td>
-                        <td><span class="tag">internal</span></td>
-                        <td>
-                            De Skinport-app met zijn database en de scanner.
-                            Internal betekent dat Docker er geen route naar
-                            buiten voor aanlegt: de database kan het internet
-                            niet op, en het internet niet bij de database.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="mono">default</td>
-                        <td><span class="tag">bridge</span></td>
-                        <td>
-                            Enkel voor uitgaand verkeer van de scanner naar de
-                            Skinport-API. De database zit er bewust niet op.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
+                                <!-- proxy-netwerk -->
+                                <rect
+                                    x="30"
+                                    y="94"
+                                    width="900"
+                                    height="258"
+                                    fill="none"
+                                    stroke="#d2d6dc"
+                                    stroke-dasharray="5 4"
+                                    rx="6"
+                                />
+                                <text
+                                    x="42"
+                                    y="112"
+                                    fill="#1b23ff"
+                                    font-size="10.5"
+                                >
+                                    proxy
+                                </text>
 
-        <section>
-            <h2>Uitrollen</h2>
-            <p class="lede">
-                Een push naar <code>master</code> is de enige handeling. De
-                runner draait op deze server zelf en haalt het werk uitgaand op
-                bij GitHub, net zoals cloudflared dat doet: er hoeft geen poort
-                open te staan om te kunnen deployen.
-            </p>
-            <ul class="plain">
-                <li>
-                    <span class="tag">push</span> GitHub geeft de job door aan
-                    de runner hier. De workflow reageert niet op pull requests,
-                    zodat niemand met een fork code op deze machine kan
-                    uitvoeren.
-                </li>
-                <li>
-                    <span class="tag">code</span> De verse checkout wordt met
-                    <code>rsync</code> naar de draaimap gekopieerd. De
-                    <code>.env</code>-bestanden en de media staan expliciet
-                    uitgesloten, zodat een deploy ze nooit kan wissen.
-                </li>
-                <li>
-                    <span class="tag">controle</span> De secrets moeten aanwezig
-                    zijn en <code>docker compose config</code> moet de
-                    configuratie goedkeuren. Een typefout stopt de pipeline vóór
-                    er iets herstart wordt.
-                </li>
-                <li>
-                    <span class="tag">start</span> De images worden gebouwd en
-                    de stack gaat omhoog, inclusief het opruimen van containers
-                    van diensten die niet meer bestaan.
-                </li>
-                <li>
-                    <span class="tag">bewaking</span> De run eindigt pas als
-                    elke container draait en elke healthcheck groen staat.
-                    Crasht er iets vlak na het starten, dan kleurt de deploy
-                    rood in plaats van stil te slagen.
-                </li>
-            </ul>
-        </section>
+                                <rect
+                                    x="370"
+                                    y="124"
+                                    width="220"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#c4c9d0"
+                                    rx="4"
+                                />
+                                <text
+                                    x="384"
+                                    y="147"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    cloudflared
+                                </text>
+                                <text
+                                    x="384"
+                                    y="165"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    tunnel, van binnenuit opgezet
+                                </text>
 
-        <section>
-            <h2>Backup</h2>
-            <p class="lede">
-                Elke nacht om drie uur, aangestuurd door een systemd timer. De
-                repository bevat de configuratie, de backup bevat precies dat
-                wat niet in de repository kan staan: de data en de secrets.
-            </p>
-            <ul class="plain">
-                <li>
-                    <span class="tag">consistent</span> De database wordt niet
-                    gekopieerd maar gedumpt met
-                    <code>--single-transaction</code>, en de SQLite-databases
-                    van Vaultwarden en Jellyfin via <code>.backup</code>. Beide
-                    zonder de diensten stil te leggen en zonder half geschreven
-                    bestanden.
-                </li>
-                <li>
-                    <span class="tag">inhoud</span> De dumps, de volumes met de
-                    certificaten en de gebruikersdata, en alle
-                    <code>.env</code>-bestanden. Bewust niet: de media en de
-                    Jellyfin-cache, die zijn groot en opnieuw op te bouwen.
-                </li>
-                <li>
-                    <span class="tag">versleuteld</span> restic versleutelt voor
-                    het wegschrijven. De wachtwoordzin staat buiten de
-                    repository en buiten de backup zelf, want daarmee valt de
-                    hele reeks te openen.
-                </li>
-                <li>
-                    <span class="tag">retentie</span> Zeven dagelijkse, vier
-                    wekelijkse en zes maandelijkse snapshots. Daarna ruimt
-                    <code>forget --prune</code> op, en controleert
-                    <code>check</code> de repository op schade.
-                </li>
-                <li>
-                    <span class="tag">getest</span> Een apart script zet de
-                    laatste snapshot terug in een wegwerpmap, controleert de
-                    dump op tabellen en draait <code>integrity_check</code> op
-                    elke database. Een backup die nooit teruggezet is, telt
-                    niet.
-                </li>
-            </ul>
-        </section>
+                                <path
+                                    d="M 480 178 V 206"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
 
-        <section>
-            <h2>Hoe het in elkaar zit</h2>
-            <div class="cards">
-                <article class="card">
-                    <h3>Geen open poorten</h3>
-                    <p>
-                        Cloudflared bouwt de verbinding van binnen naar buiten
-                        op. Er is dus niets om op aan te kloppen: een poortscan
-                        van dit adres levert niets op. Wil ik later toch
-                        rechtstreeks publiceren, dan is het terugzetten van
-                        <code>ports</code> op Traefik de enige wijziging.
-                    </p>
-                </article>
-                <article class="card">
-                    <h3>TLS</h3>
-                    <p>
-                        Traefik vraagt één wildcard-certificaat aan bij Let's
-                        Encrypt via de DNS-01-challenge, die valideert met een
-                        TXT-record in plaats van een inkomend verzoek. Daarom
-                        werkt het achter een tunnel zonder open poorten, en
-                        heeft een nieuwe dienst geen eigen aanvraag nodig.
-                    </p>
-                </article>
-                <article class="card">
-                    <h3>Routing</h3>
-                    <p>
-                        Traefik leest de Docker-socket read-only uit en pikt
-                        enkel containers op die er met een label expliciet om
-                        vragen. Een nieuwe dienst heeft dus geen aanpassing aan
-                        de proxy nodig.
-                    </p>
-                </article>
-                <article class="card">
-                    <h3>Authenticatie</h3>
-                    <p>
-                        Vaultwarden en Jellyfin hebben eigen gebruikersbeheer en
-                        regelen het zelf. De Skinport-app en het
-                        Traefik-dashboard hebben dat niet en zitten daarom
-                        achter basic auth van de proxy, met bcrypt-hashes in een
-                        bestand buiten git.
-                    </p>
-                </article>
-                <article class="card">
-                    <h3>Eén stack per map</h3>
-                    <p>
-                        Elke dienst heeft zijn eigen map met compose-file en
-                        <code>.env</code>. De root-compose plakt ze met
-                        <code>include</code> aan elkaar, zodat
-                        <code>docker compose up -d</code> het geheel start.
-                    </p>
-                </article>
-                <article class="card">
-                    <h3>Secrets</h3>
-                    <p>
-                        Geen enkel wachtwoord staat in de repository. Per stack
-                        is er een <code>env.example</code> met de commando's om
-                        de waarden te genereren; de echte
-                        <code>.env</code> wordt genegeerd door git en blijft op
-                        de server staan, ook bij een deploy.
-                    </p>
-                </article>
-                <article class="card">
-                    <h3>Vaste versies</h3>
-                    <p>
-                        Images zijn op versie gepind in plaats van op
-                        <code>latest</code>, zodat een herbouw over een maand
-                        hetzelfde oplevert als vandaag.
-                    </p>
-                </article>
-                <article class="card">
-                    <h3>Logrotatie</h3>
-                    <p>
-                        Elke container is begrensd op drie logbestanden van 10
-                        MB. Zonder die limiet loopt een chatty container de
-                        schijf vol.
-                    </p>
-                </article>
-            </div>
-        </section>
+                                <rect
+                                    x="42"
+                                    y="212"
+                                    width="876"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#c4c9d0"
+                                    rx="4"
+                                />
+                                <text
+                                    x="56"
+                                    y="235"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    traefik
+                                </text>
+                                <text
+                                    x="56"
+                                    y="253"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    reverse proxy · wildcard-certificaat via
+                                    DNS-01
+                                </text>
+                                <text
+                                    x="904"
+                                    y="242"
+                                    fill="#8f949b"
+                                    font-size="10.5"
+                                    text-anchor="end"
+                                >
+                                    leest de docker-socket read-only
+                                </text>
 
-        <section>
-            <h2>Bestandsstructuur</h2>
-            <pre class="tree">
-<b>docker-compose.yaml</b>      include van alle stacks
-<b>.env</b>                     DOMAIN + ACME_EMAIL        (niet in git)
+                                <path
+                                    d="M 144 266 V 284"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+                                <path
+                                    d="M 368 266 V 284"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+                                <path
+                                    d="M 592 266 V 284"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+                                <path
+                                    d="M 816 266 V 284"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+
+                                <rect
+                                    x="42"
+                                    y="290"
+                                    width="204"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#c4c9d0"
+                                    rx="4"
+                                />
+                                <text
+                                    x="56"
+                                    y="313"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    info
+                                </text>
+                                <text
+                                    x="56"
+                                    y="331"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    nginx · deze pagina
+                                </text>
+
+                                <rect
+                                    x="266"
+                                    y="290"
+                                    width="204"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#c4c9d0"
+                                    rx="4"
+                                />
+                                <text
+                                    x="280"
+                                    y="313"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    vaultwarden
+                                </text>
+                                <text
+                                    x="280"
+                                    y="331"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    wachtwoordmanager
+                                </text>
+
+                                <rect
+                                    x="490"
+                                    y="290"
+                                    width="204"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#c4c9d0"
+                                    rx="4"
+                                />
+                                <text
+                                    x="504"
+                                    y="313"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    jellyfin
+                                </text>
+                                <text
+                                    x="504"
+                                    y="331"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    mediaserver
+                                </text>
+
+                                <rect
+                                    x="714"
+                                    y="290"
+                                    width="204"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#1b23ff"
+                                    stroke-width="1.4"
+                                    rx="4"
+                                />
+                                <text
+                                    x="728"
+                                    y="313"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    skinport-web
+                                </text>
+                                <text
+                                    x="728"
+                                    y="331"
+                                    fill="#1b23ff"
+                                    font-size="10.5"
+                                >
+                                    eigen app · basic auth
+                                </text>
+
+                                <path
+                                    d="M 592 344 V 386"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+                                <rect
+                                    x="490"
+                                    y="392"
+                                    width="204"
+                                    height="50"
+                                    fill="#f4f5f8"
+                                    stroke="#e2e5ea"
+                                    rx="4"
+                                />
+                                <text
+                                    x="504"
+                                    y="414"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    jellyfin/media
+                                </text>
+                                <text
+                                    x="504"
+                                    y="431"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    read-only gemount
+                                </text>
+
+                                <!-- dbnet -->
+                                <rect
+                                    x="700"
+                                    y="372"
+                                    width="230"
+                                    height="172"
+                                    fill="none"
+                                    stroke="#d2d6dc"
+                                    stroke-dasharray="5 4"
+                                    rx="6"
+                                />
+                                <text
+                                    x="712"
+                                    y="390"
+                                    fill="#1b23ff"
+                                    font-size="10.5"
+                                >
+                                    dbnet · internal
+                                </text>
+
+                                <path
+                                    d="M 862 344 V 396"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+
+                                <rect
+                                    x="712"
+                                    y="402"
+                                    width="206"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#c4c9d0"
+                                    rx="4"
+                                />
+                                <text
+                                    x="726"
+                                    y="425"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    skinport-db
+                                </text>
+                                <text
+                                    x="726"
+                                    y="443"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    MySQL · prijsgeschiedenis
+                                </text>
+
+                                <path
+                                    d="M 816 456 V 470"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+
+                                <rect
+                                    x="712"
+                                    y="476"
+                                    width="206"
+                                    height="54"
+                                    fill="#ffffff"
+                                    stroke="#c4c9d0"
+                                    rx="4"
+                                />
+                                <text
+                                    x="726"
+                                    y="499"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    skinport-scanner
+                                </text>
+                                <text
+                                    x="726"
+                                    y="517"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    node · websocket
+                                </text>
+
+                                <path
+                                    d="M 712 503 H 294"
+                                    stroke="#9aa0a8"
+                                    stroke-width="1"
+                                    fill="none"
+                                    marker-end="url(#arrow)"
+                                />
+                                <text
+                                    x="420"
+                                    y="494"
+                                    fill="#8f949b"
+                                    font-size="10.5"
+                                >
+                                    default · enkel uitgaand
+                                </text>
+
+                                <rect
+                                    x="60"
+                                    y="476"
+                                    width="220"
+                                    height="54"
+                                    fill="#f4f5f8"
+                                    stroke="#e2e5ea"
+                                    rx="4"
+                                />
+                                <text
+                                    x="74"
+                                    y="499"
+                                    fill="#15181d"
+                                    font-weight="700"
+                                >
+                                    api.skinport.com
+                                </text>
+                                <text
+                                    x="74"
+                                    y="517"
+                                    fill="#565b63"
+                                    font-size="10.5"
+                                >
+                                    extern
+                                </text>
+
+                                <text
+                                    x="30"
+                                    y="592"
+                                    fill="#8f949b"
+                                    font-size="10.5"
+                                >
+                                    Geen enkele poort op de host is van buitenaf
+                                    bereikbaar.
+                                </text>
+                            </g>
+                        </svg>
+                        <figcaption>
+                            Acht containers, drie netwerken. Cloudflared zet de
+                            tunnel van binnenuit op, en alles wat publiek is
+                            passeert daarna Traefik. Traefik kan uitsluitend bij
+                            containers op het
+                            <span class="mono">proxy</span>-netwerk, dus een
+                            dienst die daar niet op zit kan nooit per ongeluk
+                            publiek worden. <span class="mono">dbnet</span> is
+                            internal en heeft geen route naar het internet; de
+                            scanner zit daarnaast op
+                            <span class="mono">default</span> en haalt enkel
+                            daarlangs data op bij de Skinport-API.
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section>
+                <div class="rail">Publiek</div>
+                <div>
+                    <h2>Diensten achter de proxy</h2>
+                    <div class="scroll">
+                        <table>
+                            <caption>
+                                Vijf diensten achter één reverse proxy,
+                                gesplitst per subdomein.
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Adres</th>
+                                    <th scope="col">Container</th>
+                                    <th scope="col">Waarvoor</th>
+                                    <th scope="col">Afscherming</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="mono">
+                                        info.<span class="js-domain"
+                                            >numbis.com</span
+                                        >
+                                    </td>
+                                    <td class="mono">info</td>
+                                    <td>Deze pagina: uitleg bij de setup.</td>
+                                    <td>
+                                        <span class="chip chip--open"
+                                            >publiek, bewust</span
+                                        >
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">
+                                        vault.<span class="js-domain"
+                                            >numbis.com</span
+                                        >
+                                    </td>
+                                    <td class="mono">vaultwarden</td>
+                                    <td>
+                                        Mijn wachtwoordmanager. Registratie
+                                        staat uit, enkel op uitnodiging.
+                                    </td>
+                                    <td>
+                                        <span class="chip chip--auth"
+                                            >eigen login</span
+                                        >
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">
+                                        jellyfin.<span class="js-domain"
+                                            >numbis.com</span
+                                        >
+                                    </td>
+                                    <td class="mono">jellyfin</td>
+                                    <td>
+                                        Mediaserver voor mijn eigen
+                                        filmcollectie, ook bruikbaar vanaf de tv
+                                        en de telefoon.
+                                    </td>
+                                    <td>
+                                        <span class="chip chip--auth"
+                                            >eigen login</span
+                                        >
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">
+                                        skinport.<span class="js-domain"
+                                            >numbis.com</span
+                                        >
+                                    </td>
+                                    <td class="mono">skinport-web</td>
+                                    <td>
+                                        Zelfgeschreven app. Leest een live sale
+                                        feed uit en geeft listings een score op
+                                        basis van hun prijsgeschiedenis.
+                                    </td>
+                                    <td>
+                                        <span class="chip chip--auth"
+                                            >basic auth</span
+                                        >
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">
+                                        traefik.<span class="js-domain"
+                                            >numbis.com</span
+                                        >
+                                    </td>
+                                    <td class="mono">traefik</td>
+                                    <td>
+                                        Dashboard van de proxy: welke routers,
+                                        services en certificaten er bestaan.
+                                    </td>
+                                    <td>
+                                        <span class="chip chip--auth"
+                                            >basic auth</span
+                                        >
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <div class="rail">Afgeschermd</div>
+                <div>
+                    <h2>Niet publiek</h2>
+                    <div class="scroll">
+                        <table>
+                            <caption>
+                                Deze containers hebben geen router in Traefik en
+                                zijn van buitenaf niet bereikbaar.
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Container</th>
+                                    <th scope="col">Netwerk</th>
+                                    <th scope="col">Waarvoor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="mono">cloudflared</td>
+                                    <td class="mono">proxy</td>
+                                    <td>
+                                        Houdt de tunnel open naar Cloudflare en
+                                        geeft het verkeer door aan Traefik. De
+                                        enige ingang, en zelf niet
+                                        aanspreekbaar.
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">skinport-db</td>
+                                    <td class="mono">dbnet</td>
+                                    <td>
+                                        MySQL met de prijsgeschiedenis per item
+                                        over 24 uur, 7, 30 en 90 dagen.
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">skinport-scanner</td>
+                                    <td class="mono">dbnet + default</td>
+                                    <td>
+                                        Node-proces op de websocket van
+                                        Skinport. Schrijft prijsgeschiedenis weg
+                                        en post nieuwe listings naar de webapp.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <div class="rail">Netwerk</div>
+                <div>
+                    <h2>Drie netwerken</h2>
+                    <div class="scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Netwerk</th>
+                                    <th scope="col">Type</th>
+                                    <th scope="col">Wie erop zit, en waarom</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="mono">proxy</td>
+                                    <td>
+                                        <span class="chip chip--open"
+                                            >external</span
+                                        >
+                                    </td>
+                                    <td>
+                                        Cloudflared, Traefik en de publieke
+                                        diensten. Buiten dit netwerk kan Traefik
+                                        niets bereiken, dus een container die
+                                        hier niet op zit kan nooit per ongeluk
+                                        publiek worden.
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">dbnet</td>
+                                    <td><span class="chip">internal</span></td>
+                                    <td>
+                                        De Skinport-app met zijn database en de
+                                        scanner. Internal betekent dat Docker er
+                                        geen route naar buiten voor aanlegt: de
+                                        database kan het internet niet op, en
+                                        het internet niet bij de database.
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="mono">default</td>
+                                    <td>
+                                        <span class="chip chip--open"
+                                            >bridge</span
+                                        >
+                                    </td>
+                                    <td>
+                                        Enkel voor uitgaand verkeer van de
+                                        scanner naar de Skinport-API. De
+                                        database zit er bewust niet op.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <div class="rail">CI/CD</div>
+                <div>
+                    <h2>Uitrollen</h2>
+                    <p class="intro">
+                        Een push naar <code>master</code> is de enige handeling.
+                        De runner draait op deze server zelf en haalt het werk
+                        uitgaand op bij GitHub, net zoals cloudflared dat doet:
+                        er hoeft geen poort open te staan om te kunnen deployen.
+                    </p>
+                    <ol class="steps">
+                        <li>
+                            <div>
+                                <b>Push.</b> GitHub geeft de job door aan de
+                                runner hier. De workflow reageert niet op pull
+                                requests, zodat niemand met een fork code op
+                                deze machine kan uitvoeren.
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <b>Code.</b> De verse checkout wordt met
+                                <code>rsync</code> naar de draaimap gekopieerd.
+                                De <code>.env</code>-bestanden en de media staan
+                                expliciet uitgesloten, zodat een deploy ze nooit
+                                kan wissen.
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <b>Controle.</b> De zes secretbestanden moeten
+                                aanwezig zijn en
+                                <code>docker compose config</code>
+                                moet de configuratie goedkeuren. Een typefout
+                                stopt de pipeline vóór er iets herstart wordt.
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <b>Start.</b> De gepinde images worden
+                                opgehaald, de eigen images gebouwd, en de stack
+                                gaat omhoog onder dezelfde lock als de backup
+                                &mdash; zodat een push de database niet herstart
+                                terwijl de nachtelijke dump loopt.
+                            </div>
+                        </li>
+                        <li>
+                            <div>
+                                <b>Bewaking.</b> De run eindigt pas als elke
+                                container draait en elke healthcheck groen
+                                staat. Lukt dat niet binnen drie minuten, dan
+                                kleurt de deploy rood in plaats van stil te
+                                slagen.
+                            </div>
+                        </li>
+                    </ol>
+                </div>
+            </section>
+
+            <section>
+                <div class="rail">Data</div>
+                <div>
+                    <h2>Backup</h2>
+                    <p class="intro">
+                        Elke nacht om drie uur schrijft Borg een versleuteld
+                        archief weg. De repository bevat de configuratie, de
+                        backup bevat precies dat wat niet in de repository kan
+                        staan: de data en de secrets.
+                    </p>
+                    <dl class="spec">
+                        <div>
+                            <dt>Consistent</dt>
+                            <dd>
+                                De MySQL-database wordt niet gekopieerd maar
+                                gedumpt met <code>--single-transaction</code>,
+                                en de SQLite-databases van Vaultwarden en
+                                Jellyfin via <code>VACUUM INTO</code>. Beide
+                                zonder de diensten stil te leggen. De live
+                                databasebestanden zelf blijven eruit, zodat er
+                                nooit twee versies van dezelfde database in één
+                                archief staan.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Inhoud</dt>
+                            <dd>
+                                De dumps, de volumes met de certificaten en de
+                                gebruikersdata, en de zes bestanden die nergens
+                                anders bestaan: vier
+                                <code>.env</code>-bestanden, de bcrypt-hashes
+                                van de proxy en de configuratie van de backup
+                                zelf. Bewust niet: de media, die groot is en
+                                opnieuw te verkrijgen.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Versleuteld</dt>
+                            <dd>
+                                Borg versleutelt vóór het wegschrijven, met een
+                                sleutel in de repository en een wachtwoordzin
+                                erbuiten. Die zin staat buiten de machine, en
+                                bewust niet in Vaultwarden: die draait op de
+                                server die ik ermee zou moeten herstellen.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Retentie</dt>
+                            <dd>
+                                Zeven dagelijkse, vier wekelijkse en zes
+                                maandelijkse archieven. Daarna ruimt
+                                <code>prune</code> op en geeft
+                                <code>compact</code> de ruimte echt vrij &mdash;
+                                zonder die tweede stap blijft de schijf vollopen
+                                terwijl de lijst netjes zeventien archieven
+                                toont.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Teruggezet</dt>
+                            <dd>
+                                Elke zondag controleert
+                                <code>borg check</code> de repository, en wordt
+                                het laatste archief echt teruggezet in een
+                                wegwerpmap: de dump gaat in een tijdelijke
+                                MySQL-container zonder netwerk, waarna een
+                                script controleert of alle vijf de tabellen
+                                bestaan en rijen bevatten, plus
+                                <code>integrity_check</code> op elke
+                                SQLite-database. Een backup die nooit teruggezet
+                                is, telt niet.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Bewaking</dt>
+                            <dd>
+                                Elke run meldt zich bij een externe monitor: de
+                                URL bij succes, <code>/fail</code> bij een fout.
+                                Staat die URL niet ingesteld, dan blijft enkel
+                                het journaal van systemd over &mdash; en een
+                                backup die stil faalt is gevaarlijker dan geen
+                                backup, want dan denk je dat je gedekt bent.
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </section>
+
+            <section>
+                <div class="rail">Keuzes</div>
+                <div>
+                    <h2>Hoe het in elkaar zit</h2>
+                    <dl class="spec">
+                        <div>
+                            <dt>Geen open poorten</dt>
+                            <dd>
+                                Cloudflared bouwt de verbinding van binnen naar
+                                buiten op. Er is dus niets om op aan te kloppen:
+                                een poortscan van dit adres levert niets op. Wil
+                                ik later toch rechtstreeks publiceren, dan is
+                                het terugzetten van <code>ports</code> op
+                                Traefik de enige wijziging.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>TLS</dt>
+                            <dd>
+                                Traefik vraagt één wildcard-certificaat aan bij
+                                Let's Encrypt via de DNS-01-challenge, die
+                                valideert met een TXT-record in plaats van een
+                                inkomend verzoek. Daarom werkt het achter een
+                                tunnel zonder open poorten, en heeft een nieuwe
+                                dienst geen eigen aanvraag nodig.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Tunnel-origin</dt>
+                            <dd>
+                                Alle hostnames in Cloudflare wijzen naar
+                                dezelfde origin,
+                                <code>https://traefik:443</code>. Op poort 80
+                                zou de redirect naar HTTPS een lus opleveren, en
+                                de certificaatcontrole staat uit omdat
+                                cloudflared het certificaat anders tegen de
+                                containernaam zou houden in plaats van tegen het
+                                domein.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Routing</dt>
+                            <dd>
+                                Traefik leest de Docker-socket read-only uit en
+                                pikt enkel containers op die er met een label
+                                expliciet om vragen. Een nieuwe dienst heeft dus
+                                geen aanpassing aan de proxy nodig.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Authenticatie</dt>
+                            <dd>
+                                Vaultwarden en Jellyfin hebben eigen
+                                gebruikersbeheer en regelen het zelf. De
+                                Skinport-app en het Traefik-dashboard hebben dat
+                                niet en zitten daarom achter basic auth van de
+                                proxy, met bcrypt-hashes in een bestand buiten
+                                git.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Eén stack per map</dt>
+                            <dd>
+                                Elke dienst heeft zijn eigen map met
+                                compose-file en <code>.env</code>. De
+                                root-compose plakt ze met
+                                <code>include</code> aan elkaar, zodat
+                                <code>docker compose up -d</code> het geheel
+                                start.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Secrets</dt>
+                            <dd>
+                                Geen enkel wachtwoord staat in de repository.
+                                Per stack is er een <code>env.example</code> met
+                                de commando's om de waarden te genereren; de
+                                echte <code>.env</code> wordt genegeerd door git
+                                en blijft op de server staan, ook bij een
+                                deploy.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Rechten</dt>
+                            <dd>
+                                De twee images die ik zelf bouw draaien als
+                                niet-root gebruiker, en de containers die ik
+                                niet zelf bouw krijgen
+                                <code>no-new-privileges</code>. De database
+                                staat op een internal netwerk en publiceert geen
+                                enkele poort naar de host.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Vaste versies</dt>
+                            <dd>
+                                Images zijn op versie gepind in plaats van op
+                                <code>latest</code>, zodat een herbouw over een
+                                maand hetzelfde oplevert als vandaag.
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Logrotatie</dt>
+                            <dd>
+                                Elke container is begrensd op drie logbestanden
+                                van 10 MB. Zonder die limiet loopt een chatty
+                                container de schijf vol.
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </section>
+
+            <section>
+                <div class="rail">Repo</div>
+                <div>
+                    <h2>Bestandsstructuur</h2>
+                    <pre
+                        class="tree"
+                    ><b>docker-compose.yaml</b>      <span>include van alle stacks</span>
+<b>.env</b>                     <span>DOMAIN + ACME_EMAIL        (niet in git)</span>
 <b>.github/workflows/</b>
-    deploy.yml           push naar master rolt uit
+    deploy.yml           <span>push naar master rolt uit</span>
 <b>backup/</b>
-    backup.sh            nachtelijke versleutelde backup
-    restore-test.sh      zet de laatste snapshot terug en controleert
+    lib.sh               <span>gedeelde functies</span>
+    backup.sh            <span>nachtelijke versleutelde backup</span>
+    maintenance.sh       <span>wekelijkse check en restore-test</span>
+    restore-test.sh      <span>zet het laatste archief terug en controleert</span>
+    borgctl.sh           <span>handmatige borg-commando's</span>
+    install.sh           <span>eenmalige installatie</span>
+    .env                 <span>BORG_REPO + retentie       (niet in git)</span>
     env.example
-    systemd/             service + timer
+    systemd/             <span>services + timers</span>
 <b>cloudflared/</b>
     docker-compose.yml
-    .env                 tunnel-token               (niet in git)
+    .env                 <span>tunnel-token               (niet in git)</span>
 <b>traefik/</b>
     docker-compose.yml
-    users                bcrypt-hashes              (niet in git)
+    users                <span>bcrypt-hashes              (niet in git)</span>
     users.example
 <b>static/</b>
     docker-compose.yml
-    html/                enkel deze map wordt geserveerd
+    html/                <span>enkel deze map wordt geserveerd</span>
         index.html
         styles.css
 <b>vaultwarden/</b>
     docker-compose.yml
-    .env                                            (niet in git)
+    .env                 <span>admin-token                (niet in git)</span>
     env.example
 <b>jellyfin/</b>
     docker-compose.yml
-    media/               read-only gemount          (niet in git)
-<b>API-skinport/</b>           git submodule, eigen repo
+    media/               <span>read-only gemount          (niet in git)</span>
+<b>API-skinport/</b>           <span>git submodule, eigen repo</span>
     docker-compose.yml
     DB/initDB.sql
-    FLASK/               webapp, Dockerfile
-    JS/                  scanner, Dockerfile</pre>
-        </section>
+    FLASK/               <span>webapp, Dockerfile</span>
+    JS/                  <span>scanner, Dockerfile</span></pre>
+                </div>
+            </section>
+        </div>
 
-        <footer>
-            <p>
-                Statische pagina, geserveerd door nginx uit een read-only
-                volume. Geen tracking, geen externe scripts, geen cookies.
-            </p>
-        </footer>
+        <div class="sheet">
+            <footer>
+                <p>
+                    Statische pagina, geserveerd door nginx uit een read-only
+                    volume &middot; geen tracking, geen externe scripts, geen
+                    cookies
+                </p>
+            </footer>
+        </div>
 
         <script>
             (function () {

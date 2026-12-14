@@ -1,20 +1,33 @@
+/* ------------------------------------------------------------------------
+   Opmaak van de infopagina. Geen frameworks, geen webfonts, geen externe
+   requests: alles wat nginx uitlevert staat in deze map.
+
+   Vormgeving: een technisch informatieblad, maar rustig gezet. Zwart op wit
+   met één signaalkleur, smalle letters voor de koppen, haarlijnen in plaats
+   van kaders en vlakken. Liever lucht en lijnen dan blokken.
+   ------------------------------------------------------------------------ */
+
 :root {
     color-scheme: light;
 
-    --paper: #fbfaf7;
-    --paper-2: #f2f0e8;
-    --ink: #1b1a17;
-    --ink-soft: #6b6760;
-    --ink-faint: #938e84;
-    --rule: #dcd8cd;
-    --rule-dark: #46443e;
-    --accent: #9a3b28;
+    --paper: #ffffff;
+    --fill: #f7f8fa;
+    --ink: #15181d;
+    --ink-2: #565b63;
+    --ink-3: #8f949b;
+    --rule: #e2e5ea;
+    --rule-2: #cfd3d9;
+    --signal: #1b23ff;
+    --signal-soft: rgba(27, 35, 255, 0.07);
 
-    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-    --mono:
-        ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+    --cond: "Helvetica Neue Condensed", "Arial Narrow", "Liberation Sans Narrow",
+        var(--sans);
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
-    --gutter: 5.25rem;
+    --rail: 7.5rem;
+    --sheet: 66rem;
+    --round: 4px;
 }
 
 *,
@@ -28,172 +41,253 @@ html {
 }
 
 body {
-    margin: 0 auto;
-    padding: 0 2rem 6rem calc(2rem + var(--gutter));
-    max-width: calc(46rem + var(--gutter) + 4rem);
+    margin: 0;
     background: var(--paper);
     color: var(--ink);
-    font: 400 1.0625rem/1.62 var(--serif);
-    counter-reset: section;
+    font: 400 0.95rem/1.65 var(--sans);
 }
 
 ::selection {
-    background: #e9e2cd;
+    background: var(--signal-soft);
 }
 
-.topbar {
+.sheet {
+    max-width: var(--sheet);
+    margin: 0 auto;
+    padding: 0 1.75rem;
+}
+
+/* --- kop ----------------------------------------------------------------- */
+
+.masthead {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.75rem 2rem;
+    gap: 0.6rem 2rem;
     flex-wrap: wrap;
-    margin-left: calc(-1 * var(--gutter));
-    padding: 4rem 0 1.1rem;
-    border-bottom: 1.5px solid var(--rule-dark);
+    padding: 3.5rem 0 1.4rem;
 }
 
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-}
-
-.brand h1 {
+.masthead h1 {
     margin: 0;
-    font: 400 1.75rem/1.2 var(--serif);
-    letter-spacing: -0.012em;
+    font: 700 clamp(1.9rem, 5vw, 2.9rem) / 1.05 var(--cond);
+    font-stretch: condensed;
+    letter-spacing: -0.005em;
 }
 
-.pulse {
-    flex: none;
-    width: 9px;
-    height: 9px;
-    background: var(--accent);
+.masthead__meta {
+    margin: 0;
+    font: 400 0.73rem/1.7 var(--mono);
+    color: var(--ink-3);
+    text-align: right;
 }
 
-.topbar__right {
-    color: var(--ink-soft);
-    font: 400 0.78rem/1.5 var(--mono);
+.masthead__meta b {
+    display: block;
+    color: var(--ink-2);
+    font-weight: 400;
 }
+
+/* --- kerncijfers --------------------------------------------------------- */
+
+.keyfacts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0;
+    padding-bottom: 0.4rem;
+    border-top: 1px solid var(--rule-2);
+    border-bottom: 1px solid var(--rule-2);
+}
+
+.keyfacts div {
+    padding: 1.15rem 1rem 1.1rem 0;
+}
+
+.keyfacts div + div {
+    padding-left: 1.25rem;
+}
+
+.keyfacts dt {
+    font: 400 0.67rem/1.4 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+}
+
+.keyfacts dd {
+    margin: 0.35rem 0 0;
+    font: 700 1.85rem/1 var(--cond);
+    font-stretch: condensed;
+}
+
+.keyfacts dd span {
+    font: 400 0.8rem/1 var(--sans);
+    color: var(--ink-2);
+    margin-left: 0.4rem;
+}
+
+/* --- secties ------------------------------------------------------------- */
 
 section {
     counter-increment: section;
-    margin-top: 2.75rem;
-    padding-top: 2.75rem;
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    gap: 0 2.5rem;
+    padding: 2.9rem 0 3rem;
     border-top: 1px solid var(--rule);
 }
 
 section:first-of-type {
-    margin-top: 2.25rem;
-    padding-top: 0;
     border-top: 0;
 }
 
-h2 {
-    position: relative;
-    margin: 0 0 1rem;
-    font: 400 1.12rem/1.3 var(--serif);
+.rail {
+    font: 400 0.67rem/1.5 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
 }
 
-h2::before {
+.rail::before {
     content: counter(section, decimal-leading-zero);
-    position: absolute;
-    top: 0;
-    left: calc(-1 * var(--gutter));
-    width: calc(var(--gutter) - 1.25rem);
-    text-align: right;
-    color: var(--ink-faint);
-    font: 400 0.8rem/1.3 var(--mono);
+    display: block;
+    margin-bottom: 0.4rem;
+    color: var(--signal);
+    font: 400 1.35rem/1 var(--cond);
+    font-stretch: condensed;
+    letter-spacing: 0.01em;
+}
+
+h2 {
+    margin: -0.3rem 0 1rem;
+    font: 700 1.5rem/1.15 var(--cond);
+    font-stretch: condensed;
+    letter-spacing: -0.004em;
 }
 
 p {
-    margin: 0 0 1rem;
-    max-width: 68ch;
+    margin: 0 0 0.9rem;
+    max-width: 72ch;
 }
 
-.lede {
-    margin: 0 0 1.4rem;
-    max-width: 64ch;
-    color: var(--ink-soft);
-    font-size: 1.02rem;
+.intro {
+    margin-bottom: 1.5rem;
+    max-width: 68ch;
+    font-size: 1.05rem;
+    line-height: 1.62;
 }
 
 a {
-    color: var(--ink);
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-decoration-color: var(--rule-dark);
+    color: var(--signal);
     text-underline-offset: 0.18em;
-}
-
-a:hover {
-    color: var(--accent);
-    text-decoration-color: var(--accent);
 }
 
 code,
 .mono {
     font-family: var(--mono);
     font-size: 0.86em;
-    font-variant-ligatures: none;
 }
 
-.schema {
-    margin: 0.4rem 0 0;
-    padding: 1.5rem 0 0;
+/* Identifiers staan overal in mono zonder kader: een gekleurd blokje midden
+   in een zin duwt de leestekens weg en voegt niets toe. */
+code {
+    font-size: 0.88em;
+}
+
+/* --- etiketten ----------------------------------------------------------- */
+
+.chip {
+    display: inline-block;
+    padding: 0.2em 0.5em;
+    border-radius: var(--round);
+    background: var(--fill);
+    color: var(--ink-2);
+    font: 400 0.65rem/1.35 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    vertical-align: 0.06em;
+}
+
+.chip--auth {
+    background: var(--signal-soft);
+    color: var(--signal);
+}
+
+.chip--open {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--rule-2);
+    color: var(--ink-3);
+}
+
+/* --- specificatierijen (vervangt losse kaarten) -------------------------- */
+
+.spec {
+    margin: 0;
     border-top: 1px solid var(--rule);
+}
+
+.spec > div {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 0 2rem;
+    padding: 0.95rem 0;
     border-bottom: 1px solid var(--rule);
+}
+
+.spec dt {
+    font: 400 0.69rem/1.75 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ink-3);
+}
+
+.spec dd {
+    margin: 0;
+    max-width: 66ch;
+}
+
+/* --- tabellen ------------------------------------------------------------ */
+
+.scroll {
     overflow-x: auto;
-}
-
-.schema svg {
-    display: block;
-    width: 100%;
-    min-width: 46rem;
-    height: auto;
-}
-
-.schema figcaption {
-    padding: 1.1rem 0 1.2rem;
-    max-width: 68ch;
-    color: var(--ink-soft);
-    font-size: 0.88rem;
-    line-height: 1.55;
 }
 
 table {
     width: 100%;
-    margin: 0.4rem 0 0;
     border-collapse: collapse;
-    font-size: 0.94rem;
+    font-size: 0.9rem;
 }
 
 caption {
-    max-width: 64ch;
-    padding: 0 0 0.9rem;
+    margin-bottom: 0.8rem;
     text-align: left;
-    color: var(--ink-soft);
+    color: var(--ink-2);
     font-size: 0.88rem;
-    line-height: 1.5;
 }
 
-thead th {
-    padding: 0 1.4rem 0.5rem 0;
-    border-bottom: 1px solid var(--rule-dark);
+th {
+    font: 400 0.67rem/1.5 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ink-3);
     text-align: left;
-    vertical-align: bottom;
-    color: var(--ink-soft);
-    font: 400 0.78rem/1.4 var(--mono);
+    padding: 0 0.9rem 0.6rem 0;
+    border-bottom: 1px solid var(--rule-2);
+    white-space: nowrap;
 }
 
-tbody td {
-    padding: 0.72rem 1.4rem 0.72rem 0;
+td {
+    padding: 0.8rem 0.9rem;
+    padding-left: 0;
     border-bottom: 1px solid var(--rule);
     vertical-align: top;
 }
 
-tbody tr:last-child td {
-    border-bottom: 1px solid var(--rule-dark);
+/* Containernamen en adressen niet midden in het woord afbreken; de tabel
+   krijgt op een smal scherm een schuifbalk via .scroll. */
+td.mono {
+    white-space: nowrap;
 }
 
 th:last-child,
@@ -201,164 +295,157 @@ td:last-child {
     padding-right: 0;
 }
 
-td.mono {
-    white-space: nowrap;
-    color: var(--ink);
-}
+/* --- schema -------------------------------------------------------------- */
 
-.tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45em;
-    color: var(--ink-soft);
-    font: 400 0.8rem/1.5 var(--mono);
-    white-space: nowrap;
-}
-
-.tag::before {
-    content: "";
-    flex: none;
-    width: 0.44em;
-    height: 0.44em;
-    background: currentColor;
-}
-
-.tag--auth {
-    color: var(--ink);
-}
-
-.tag--todo {
-    color: var(--accent);
-}
-
-.cards {
-    margin: 0.3rem 0 0;
-    border-top: 1px solid var(--rule-dark);
-}
-
-.card {
-    display: grid;
-    grid-template-columns: 11.5rem 1fr;
-    gap: 0 1.6rem;
-    padding: 0.95rem 0;
-    border-bottom: 1px solid var(--rule);
-}
-
-.card:last-child {
-    border-bottom: 1px solid var(--rule-dark);
-}
-
-.card h3 {
+.schema {
     margin: 0;
-    color: var(--ink-soft);
-    font: 400 0.84rem/1.72 var(--mono);
 }
 
-.card p {
+.schema svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--paper);
+}
+
+figcaption {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    max-width: 72ch;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: 0.88rem;
+}
+
+/* --- stappen ------------------------------------------------------------- */
+
+.steps {
     margin: 0;
-    max-width: 62ch;
-    font-size: 0.97rem;
-}
-
-ul.plain {
-    margin: 0.3rem 0 0;
     padding: 0;
-    max-width: 68ch;
     list-style: none;
-    border-top: 1px solid var(--rule-dark);
+    counter-reset: step;
+    border-top: 1px solid var(--rule);
 }
 
-ul.plain li {
+.steps li {
+    counter-increment: step;
     display: grid;
-    grid-template-columns: 7.5rem 1fr;
-    gap: 0 1.6rem;
-    margin: 0;
+    grid-template-columns: 2.4rem minmax(0, 1fr);
+    gap: 0 1rem;
     padding: 0.9rem 0;
     border-bottom: 1px solid var(--rule);
+    max-width: 72ch;
 }
 
-ul.plain li:last-child {
-    border-bottom: 1px solid var(--rule-dark);
+.steps li::before {
+    content: counter(step, decimal-leading-zero);
+    font: 400 0.73rem/1.8 var(--mono);
+    color: var(--signal);
 }
 
-pre.tree {
-    margin: 0.4rem 0 0;
-    padding: 1.3rem 1.4rem;
-    border: 0;
-    border-left: 2px solid var(--rule-dark);
-    background: var(--paper-2);
-    color: var(--ink-soft);
-    font: 400 0.82rem/1.75 var(--mono);
+.steps b {
+    font-weight: 700;
+}
+
+/* --- bestandsboom -------------------------------------------------------- */
+
+.tree {
+    margin: 0;
+    padding: 1.2rem 1.3rem;
     overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-left: 2px solid rgba(27, 35, 255, 0.35);
+    border-radius: var(--round);
+    background: var(--fill);
+    font: 400 0.78rem/1.8 var(--mono);
 }
 
-pre.tree b {
-    color: var(--ink);
-    font-weight: 400;
+.tree b {
+    font-weight: 700;
 }
+
+.tree span {
+    color: var(--ink-3);
+}
+
+/* --- voet ---------------------------------------------------------------- */
 
 footer {
-    margin-top: 3.5rem;
-    padding-top: 1.1rem;
-    max-width: 68ch;
+    margin-top: 0.5rem;
+    padding: 1.5rem 0 3rem;
     border-top: 1px solid var(--rule);
 }
 
 footer p {
     margin: 0;
-    color: var(--ink-faint);
-    font-size: 0.86rem;
+    max-width: none;
+    font: 400 0.73rem/1.8 var(--mono);
+    color: var(--ink-3);
 }
 
-@media (max-width: 48rem) {
-    :root {
-        --gutter: 0rem;
+/* --- smal scherm --------------------------------------------------------- */
+
+@media (max-width: 56rem) {
+    .keyfacts {
+        grid-template-columns: repeat(2, 1fr);
     }
 
-    body {
-        padding: 0 1.25rem 4rem;
-        font-size: 1rem;
+    .keyfacts div + div {
+        padding-left: 1rem;
     }
 
-    .topbar {
-        margin-left: 0;
-        padding-top: 2.25rem;
+    .keyfacts div:nth-child(odd) {
+        padding-left: 0;
     }
 
-    h2::before {
-        position: static;
+    .keyfacts div:nth-child(n + 3) {
+        border-top: 1px solid var(--rule);
+    }
+
+    .keyfacts dd span {
         display: block;
-        width: auto;
-        margin-bottom: 0.3rem;
+        margin: 0.2rem 0 0;
+    }
+
+    section {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding: 2.2rem 0 2.4rem;
+    }
+
+    .rail {
+        margin-bottom: 0.9rem;
+    }
+
+    .rail::before {
+        display: inline-block;
+        margin: 0 0.6rem 0 0;
+        font-size: 1.05rem;
+        vertical-align: -0.08em;
+    }
+
+    .spec > div,
+    .steps li {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.3rem;
+    }
+
+    .steps li::before {
+        display: block;
+    }
+
+    .masthead__meta {
         text-align: left;
-    }
-
-    .card,
-    ul.plain li {
-        grid-template-columns: 1fr;
-        gap: 0.35rem 0;
-    }
-
-    .schema svg {
-        min-width: 42rem;
     }
 }
 
 @media print {
-    body {
-        max-width: none;
-        padding: 0 0 0 1cm;
-        background: #fff;
-        font-size: 10.5pt;
+    .masthead__meta b,
+    footer p {
+        color: #000;
     }
 
-    .topbar {
-        padding-top: 0;
-    }
-
-    section,
-    .schema,
-    .card {
+    section {
         break-inside: avoid;
     }
 }
