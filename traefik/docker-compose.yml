@@ -6,25 +6,57 @@ services:
         # Bewust GEEN ports. Al het verkeer komt binnen via cloudflared, dat op
         # hetzelfde proxy-netwerk zit. Er staat dus geen enkele poort van deze
         # host open naar het internet.
+        #
+        # Wil je de tunnel weghalen en rechtstreeks publiceren (VPS, port
+        # forward), dan is dit het enige wat je hier terugzet:
+        #   ports: ["80:80", "443:443"]
+        # De certificaten hieronder blijven dan ongewijzigd werken.
         command:
             - --providers.docker=true
             - --providers.docker.exposedbydefault=false
             - --providers.docker.network=proxy
             - --entrypoints.web.address=:80
-            - --entrypoints.web.asDefault=true
-            # TLS gebeurt aan de Cloudflare-edge. cloudflared praat over HTTP
-            # met Traefik, binnen het Docker-netwerk van deze host. Een
-            # redirect naar https hier zou een loop geven: de browser gaat dan
-            # terug naar de edge, die het weer als http de tunnel in stuurt.
-            #
-            # cloudflared is de enige client op dit entrypoint. Vertrouw zijn
-            # X-Forwarded-* / CF-Connecting-IP enkel vanaf de Docker-bridge
-            # ranges, zodat de access log het echte client-IP toont.
+            - --entrypoints.web.http.redirections.entrypoint.to=websecure
+            - --entrypoints.web.http.redirections.entrypoint.scheme=https
+            - --entrypoints.websecure.address=:443
+            - --entrypoints.websecure.asDefault=true
+            - --entrypoints.websecure.http.tls.certresolver=le
+
+            # Eén wildcard voor alles. Een nieuwe dienst heeft daardoor geen
+            # eigen certificaataanvraag nodig: een Traefik-label volstaat.
+            - --entrypoints.websecure.http.tls.domains[0].main=${DOMAIN}
+            - --entrypoints.websecure.http.tls.domains[0].sans=*.${DOMAIN}
+
+            # DNS-01 in plaats van HTTP-01: valideert via een TXT-record bij
+            # Cloudflare DNS, niet via een inkomende HTTP-request. Daarom werkt
+            # dit achter een tunnel zonder open poorten, en is het ook de enige
+            # challenge die wildcards mag uitgeven.
+            - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
+            - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+            - --certificatesresolvers.le.acme.dnschallenge=true
+            - --certificatesresolvers.le.acme.dnschallenge.provider=cloudflare
+            # Controleer de TXT-propagatie tegen publieke resolvers, niet tegen
+            # de resolver van de host (die kan een oud antwoord cachen).
+            - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
+            # Tijdens testen: zet de staging-CA aan zodat je niet tegen de
+            # rate limits van Let's Encrypt aanloopt. Daarna weer uitzetten
+            # en acme.json weggooien.
+            # - --certificatesresolvers.le.acme.caserver=https://acme-staging-v02.api.letsencrypt.org/directory
+
+            # cloudflared is de enige client. Vertrouw zijn X-Forwarded-* /
+            # CF-Connecting-IP enkel vanaf de Docker-bridge ranges, zodat de
+            # access log het echte client-IP toont.
             - --entrypoints.web.forwardedHeaders.trustedIPs=172.16.0.0/12
+            - --entrypoints.websecure.forwardedHeaders.trustedIPs=172.16.0.0/12
+
             - --api.dashboard=true
             - --log.level=INFO
             - --accesslog=true
+        environment:
+            # Scoped token: Zone:Read + DNS:Edit op enkel deze zone.
+            CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN}
         volumes:
+            - letsencrypt:/letsencrypt
             - /var/run/docker.sock:/var/run/docker.sock:ro
             - ./users:/etc/traefik/users:ro
         security_opt:
@@ -46,3 +78,6 @@ services:
 networks:
     proxy:
         external: true
+
+volumes:
+    letsencrypt:
