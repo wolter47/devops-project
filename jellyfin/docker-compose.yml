@@ -1,0 +1,56 @@
+services:
+    jellyfin:
+        container_name: jellyfin
+        image: jellyfin/jellyfin:12.4
+        restart: unless-stopped
+        environment:
+            JELLYFIN_PublishedServerUrl: https://jellyfin.${DOMAIN}
+        volumes:
+            - jellyfin_config:/config
+            - jellyfin_cache:/cache
+            - ./media:/media:ro
+        networks: [proxy]
+        security_opt:
+            - no-new-privileges:true
+        # Draaien als niet-root kan, maar dan moeten de volumes vooraf van die
+        # uid zijn (een vers named volume is van root). Aanzetten gaat zo:
+        #   docker volume create jellyfin_config && docker volume create jellyfin_cache
+        #   sudo chown -R 1000:1000 /var/lib/docker/volumes/jellyfin_*/_data
+        # user: "1000:1000"
+        #
+        # Geen hardware-transcoding: deze host heeft enkel CPU. Met een Intel
+        # iGPU zou hier `devices: ["/dev/dri:/dev/dri"]` bij moeten, met een
+        # NVIDIA-kaart de nvidia runtime. Zet in beide gevallen daarna in
+        # Dashboard > Playback het juiste accelerator-type aan.
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/health"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 40s
+        labels:
+            traefik.enable: "true"
+            traefik.http.routers.jellyfin.rule: "Host(`jellyfin.${DOMAIN}`)"
+            traefik.http.services.jellyfin.loadbalancer.server.port: "8096"
+            traefik.http.routers.jellyfin.middlewares: "jellyfin-headers@docker"
+
+            traefik.http.middlewares.jellyfin-headers.headers.stsSeconds: "31536000"
+            traefik.http.middlewares.jellyfin-headers.headers.stsIncludeSubdomains: "true"
+            traefik.http.middlewares.jellyfin-headers.headers.contentTypeNosniff: "true"
+            traefik.http.middlewares.jellyfin-headers.headers.frameDeny: "true"
+            traefik.http.middlewares.jellyfin-headers.headers.referrerPolicy: "no-referrer"
+
+            stack: jellyfin
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+
+networks:
+    proxy:
+        external: true
+
+volumes:
+    jellyfin_config:
+    jellyfin_cache:

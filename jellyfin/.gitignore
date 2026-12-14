@@ -1,0 +1,4 @@
+# Media hoort niet in versiebeheer: te groot, en niet van mij.
+# De map zelf blijft bestaan via .gitkeep.
+media/*
+!media/.gitkeep
