@@ -1,8 +1,21 @@
 include:
-    - path: ./API-skinport/docker-compose.yml
-      env_file: ./API-skinport/.env
-    - path: ./vaultwarden/docker-compose.yml
-      env_file: ./vaultwarden/.env
-    - path: ./seafile/docker-compose.yml
-      env_file: ./seafile/.env
+    # cloudflared maakt de uitgaande tunnel naar Cloudflare en is het enige
+    # pad van buiten naar binnen. Staat eerst: zonder tunnel is niets publiek.
+    - path: ./cloudflared/docker-compose.yml
+      env_file:
+          - ./.env
+          - ./cloudflared/.env
     - path: ./traefik/docker-compose.yml
+      env_file:
+          - ./.env
+    - path: ./static/docker-compose.yml
+      env_file:
+          - ./.env
+    - path: ./API-skinport/docker-compose.yml
+      env_file:
+          - ./.env
+          - ./API-skinport/.env
+    - path: ./vaultwarden/docker-compose.yml
+      env_file:
+          - ./.env
+          - ./vaultwarden/.env

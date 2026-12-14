@@ -1,0 +1,38 @@
+services:
+    cloudflared:
+        container_name: cloudflared
+        image: cloudflare/cloudflared:2026.11.2
+        restart: unless-stopped
+        # --metrics is nodig voor de healthcheck hieronder (/ready endpoint)
+        command: tunnel --no-autoupdate --metrics 127.0.0.1:2000 run
+        environment:
+            TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+        # Enkel proxy: cloudflared moet alleen bij Traefik kunnen, nergens anders.
+        networks: [proxy]
+        security_opt:
+            - no-new-privileges:true
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "cloudflared",
+                    "tunnel",
+                    "--metrics",
+                    "127.0.0.1:2000",
+                    "ready",
+                ]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+        labels:
+            stack: cloudflared
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+
+networks:
+    proxy:
+        external: true

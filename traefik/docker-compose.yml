@@ -1,44 +1,47 @@
 services:
     traefik:
+        container_name: traefik
         image: traefik:v3.8.0
-        ports:
-            - "80:80"
-            - "443:443"
-            - "8080:8080"
         restart: unless-stopped
+        # Bewust GEEN ports. Al het verkeer komt binnen via cloudflared, dat op
+        # hetzelfde proxy-netwerk zit. Er staat dus geen enkele poort van deze
+        # host open naar het internet.
         command:
-            # EntryPoints
-            - "--entrypoints.web.address=:80"
-            - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-            - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-            - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
-            - "--entrypoints.websecure.address=:443"
-            - "--entrypoints.websecure.http.tls=true"
-
-            # Providers
-            - "--providers.docker=true"
-            - "--providers.docker.exposedbydefault=false"
-            - "--providers.docker.network=proxy"
-
-            # API & Dashboard
-            - "--api.dashboard=true"
-            - "--api.insecure=false"
-
-            # Observability
-            - "--log.level=INFO"
-            - "--accesslog=true"
+            - --providers.docker=true
+            - --providers.docker.exposedbydefault=false
+            - --providers.docker.network=proxy
+            - --entrypoints.web.address=:80
+            - --entrypoints.web.asDefault=true
+            # TLS gebeurt aan de Cloudflare-edge. cloudflared praat over HTTP
+            # met Traefik, binnen het Docker-netwerk van deze host. Een
+            # redirect naar https hier zou een loop geven: de browser gaat dan
+            # terug naar de edge, die het weer als http de tunnel in stuurt.
+            #
+            # cloudflared is de enige client op dit entrypoint. Vertrouw zijn
+            # X-Forwarded-* / CF-Connecting-IP enkel vanaf de Docker-bridge
+            # ranges, zodat de access log het echte client-IP toont.
+            - --entrypoints.web.forwardedHeaders.trustedIPs=172.16.0.0/12
+            - --api.dashboard=true
+            - --log.level=INFO
+            - --accesslog=true
         volumes:
             - /var/run/docker.sock:/var/run/docker.sock:ro
             - ./users:/etc/traefik/users:ro
+        security_opt:
+            - no-new-privileges:true
         labels:
             traefik.enable: "true"
             traefik.http.middlewares.basis-auth.basicauth.usersfile: "/etc/traefik/users"
-            traefik.http.routers.dashboard.rule: "Host(`traefik.localhost`)"
-            traefik.http.routers.dashboard.entrypoints: "websecure"
-            traefik.http.routers.dashboard.tls: "true"
+            traefik.http.routers.dashboard.rule: "Host(`traefik.${DOMAIN}`)"
             traefik.http.routers.dashboard.service: "api@internal"
             traefik.http.routers.dashboard.middlewares: "basis-auth@docker"
+            stack: traefik
         networks: [proxy]
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
 
 networks:
     proxy:
