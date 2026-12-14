@@ -1,0 +1,45 @@
+services:
+    info:
+        container_name: info
+        image: nginx:1.29.7-alpine
+        restart: unless-stopped
+        # Enkel de html/-map read-only naar binnen. Daarom staat de pagina in
+        # static/html/ en niet in static/: anders zou nginx deze compose-file
+        # zelf ook publiek serveren.
+        volumes:
+            - ./html:/usr/share/nginx/html:ro
+        security_opt:
+            - no-new-privileges:true
+        healthcheck:
+            test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost/"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 5s
+        labels:
+            traefik.enable: "true"
+            traefik.http.routers.info.rule: "Host(`info.${DOMAIN}`)"
+            traefik.http.services.info.loadbalancer.server.port: "80"
+
+            # Bewust GEEN basis-auth: dit is de publieke uitleg van de setup.
+            # Wil je ze toch achter een login: zet "basis-auth@docker," vooraan.
+            traefik.http.routers.info.middlewares: "info-headers@docker"
+
+            # --- middleware-definities ---
+            traefik.http.middlewares.info-headers.headers.stsSeconds: "31536000"
+            traefik.http.middlewares.info-headers.headers.stsIncludeSubdomains: "true"
+            traefik.http.middlewares.info-headers.headers.contentTypeNosniff: "true"
+            traefik.http.middlewares.info-headers.headers.frameDeny: "true"
+            traefik.http.middlewares.info-headers.headers.referrerPolicy: "no-referrer"
+
+            stack: info
+        networks: [proxy]
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+
+networks:
+    proxy:
+        external: true

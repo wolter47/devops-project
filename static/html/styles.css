@@ -1,0 +1,413 @@
+/* ------------------------------------------------------------------
+   Infopagina bij de self-hosted setup.
+
+   Opgezet als technisch document, niet als dashboard. Twee families:
+   een serif voor lopende tekst, mono voor alles wat letterlijk in een
+   configuratiebestand staat. Eén accentkleur. Geen afgeronde hoeken en
+   geen kaders met schaduw: scheiding gebeurt met haarlijnen, zoals in
+   drukwerk. De sectienummers hangen in de linkermarge, zodat de kolom
+   lopende tekst smal genoeg blijft om prettig te lezen.
+   ------------------------------------------------------------------ */
+
+:root {
+    color-scheme: light;
+
+    --paper: #fbfaf7;
+    --paper-2: #f2f0e8;
+    --ink: #1b1a17;
+    --ink-soft: #6b6760;
+    --ink-faint: #938e84;
+    --rule: #dcd8cd;
+    --rule-dark: #46443e;
+    --accent: #9a3b28;
+
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+    /* marge waarin de sectienummers hangen */
+    --gutter: 5.25rem;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0 auto;
+    padding: 0 2rem 6rem calc(2rem + var(--gutter));
+    max-width: calc(46rem + var(--gutter) + 4rem);
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 17px/1.62 var(--serif);
+    counter-reset: section;
+}
+
+::selection {
+    background: #e9e2cd;
+}
+
+/* ---------- kop ---------- */
+
+/* De kop trekt de marge in en loopt dus over de volle breedte, terwijl
+   de tekst eronder ingesprongen blijft staan. */
+.topbar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    flex-wrap: wrap;
+    margin-left: calc(-1 * var(--gutter));
+    padding: 4rem 0 1.1rem;
+    border-bottom: 1.5px solid var(--rule-dark);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.brand h1 {
+    margin: 0;
+    font: 400 1.75rem/1.2 var(--serif);
+    letter-spacing: -0.012em;
+}
+
+/* Een zetterstekentje naast de titel: klein, vierkant, stil. */
+.pulse {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    background: var(--accent);
+}
+
+.topbar__right {
+    color: var(--ink-soft);
+    font: 400 0.78rem/1.5 var(--mono);
+}
+
+/* ---------- secties ---------- */
+
+section {
+    counter-increment: section;
+    margin-top: 2.75rem;
+    padding-top: 2.75rem;
+    border-top: 1px solid var(--rule);
+}
+
+/* De kop heeft al een zware lijn; geen tweede eronder. */
+section:first-of-type {
+    margin-top: 2.25rem;
+    padding-top: 0;
+    border-top: 0;
+}
+
+h2 {
+    position: relative;
+    margin: 0 0 1rem;
+    font: 400 1.12rem/1.3 var(--serif);
+}
+
+h2::before {
+    content: counter(section, decimal-leading-zero);
+    position: absolute;
+    top: 0;
+    left: calc(-1 * var(--gutter));
+    width: calc(var(--gutter) - 1.25rem);
+    text-align: right;
+    color: var(--ink-faint);
+    font: 400 0.8rem/1.3 var(--mono);
+}
+
+p {
+    margin: 0 0 1rem;
+    max-width: 68ch;
+}
+
+.lede {
+    margin: 0 0 1.4rem;
+    max-width: 64ch;
+    color: var(--ink-soft);
+    font-size: 1.02rem;
+}
+
+a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--rule-dark);
+    text-underline-offset: 0.18em;
+}
+
+a:hover {
+    color: var(--accent);
+    text-decoration-color: var(--accent);
+}
+
+/* Mono tegen serif geeft genoeg contrast; een kadertje eromheen is
+   ruis die je in drukwerk ook niet zet. */
+code,
+.mono {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    font-variant-ligatures: none;
+}
+
+/* ---------- schema ---------- */
+
+/* Figuur tussen twee haarlijnen, zoals een plaat in een boek. */
+.schema {
+    margin: 0.4rem 0 0;
+    padding: 1.5rem 0 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    overflow-x: auto;
+}
+
+.schema svg {
+    display: block;
+    width: 100%;
+    min-width: 46rem;
+    height: auto;
+}
+
+.schema figcaption {
+    padding: 1.1rem 0 1.2rem;
+    max-width: 68ch;
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+
+/* ---------- tabellen ---------- */
+
+/* Enkel horizontale lijnen, zwaarder boven- en onderaan. Geen
+   zebrastrepen, geen verticale randen. */
+table {
+    width: 100%;
+    margin: 0.4rem 0 0;
+    border-collapse: collapse;
+    font-size: 0.94rem;
+}
+
+caption {
+    max-width: 64ch;
+    padding: 0 0 0.9rem;
+    text-align: left;
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+thead th {
+    padding: 0 1.4rem 0.5rem 0;
+    border-bottom: 1px solid var(--rule-dark);
+    text-align: left;
+    vertical-align: bottom;
+    color: var(--ink-soft);
+    font: 400 0.78rem/1.4 var(--mono);
+}
+
+tbody td {
+    padding: 0.72rem 1.4rem 0.72rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+}
+
+tbody tr:last-child td {
+    border-bottom: 1px solid var(--rule-dark);
+}
+
+th:last-child,
+td:last-child {
+    padding-right: 0;
+}
+
+td.mono {
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+/* ---------- labels ---------- */
+
+/* Een vierkant merkteken plus mono-tekst, zoals een vlaggetje in de
+   kantlijn. Leest in een tabelkolom rustiger dan een gekleurde pil. */
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    color: var(--ink-soft);
+    font: 400 0.8rem/1.5 var(--mono);
+    white-space: nowrap;
+}
+
+.tag::before {
+    content: "";
+    flex: none;
+    width: 0.44em;
+    height: 0.44em;
+    background: currentColor;
+}
+
+.tag--auth {
+    color: var(--ink);
+}
+
+.tag--todo {
+    color: var(--accent);
+}
+
+/* ---------- begrippen ---------- */
+
+/* Een begrippenlijst: term links, uitleg rechts, gescheiden door lijnen.
+   Zes losse kaarten naast elkaar zouden hier alleen ruis toevoegen. */
+.cards {
+    margin: 0.3rem 0 0;
+    border-top: 1px solid var(--rule-dark);
+}
+
+.card {
+    display: grid;
+    grid-template-columns: 11.5rem 1fr;
+    gap: 0 1.6rem;
+    padding: 0.95rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.card:last-child {
+    border-bottom: 1px solid var(--rule-dark);
+}
+
+.card h3 {
+    margin: 0;
+    color: var(--ink-soft);
+    font: 400 0.84rem/1.72 var(--mono);
+}
+
+.card p {
+    margin: 0;
+    max-width: 62ch;
+    font-size: 0.97rem;
+}
+
+/* ---------- lijsten ---------- */
+
+/* Het label hangt links, de tekst staat rechts uitgelijnd met de rest. */
+ul.plain {
+    margin: 0.3rem 0 0;
+    padding: 0;
+    max-width: 68ch;
+    list-style: none;
+    border-top: 1px solid var(--rule-dark);
+}
+
+ul.plain li {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 0 1.6rem;
+    margin: 0;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+ul.plain li:last-child {
+    border-bottom: 1px solid var(--rule-dark);
+}
+
+/* ---------- boomstructuur ---------- */
+
+pre.tree {
+    margin: 0.4rem 0 0;
+    padding: 1.3rem 1.4rem;
+    border: 0;
+    border-left: 2px solid var(--rule-dark);
+    background: var(--paper-2);
+    color: var(--ink-soft);
+    font: 400 0.82rem/1.75 var(--mono);
+    overflow-x: auto;
+}
+
+/* Vet in mono oogt klonterig; donkerder inkt leest rustiger. */
+pre.tree b {
+    color: var(--ink);
+    font-weight: 400;
+}
+
+/* ---------- voet ---------- */
+
+footer {
+    margin-top: 3.5rem;
+    padding-top: 1.1rem;
+    max-width: 68ch;
+    border-top: 1px solid var(--rule);
+}
+
+footer p {
+    margin: 0;
+    color: var(--ink-faint);
+    font-size: 0.86rem;
+}
+
+/* ---------- smal scherm ---------- */
+
+@media (max-width: 48rem) {
+    :root {
+        --gutter: 0rem;
+    }
+
+    body {
+        padding: 0 1.25rem 4rem;
+        font-size: 16px;
+    }
+
+    .topbar {
+        margin-left: 0;
+        padding-top: 2.25rem;
+    }
+
+    /* Het nummer kan niet meer in de marge hangen: boven de kop dan. */
+    h2::before {
+        position: static;
+        display: block;
+        width: auto;
+        margin-bottom: 0.3rem;
+        text-align: left;
+    }
+
+    .card,
+    ul.plain li {
+        grid-template-columns: 1fr;
+        gap: 0.35rem 0;
+    }
+
+    .schema svg {
+        min-width: 42rem;
+    }
+}
+
+/* ---------- print ---------- */
+
+@media print {
+    body {
+        max-width: none;
+        padding: 0 0 0 1cm;
+        background: #fff;
+        font-size: 10.5pt;
+    }
+
+    .topbar {
+        padding-top: 0;
+    }
+
+    section,
+    .schema,
+    .card {
+        break-inside: avoid;
+    }
+}

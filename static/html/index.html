@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="nl">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="description"
+            content="Toelichting bij een self-hosted Docker-setup achter een Traefik reverse proxy."
+        />
+        <title>Setup &middot; self-hosted omgeving</title>
+        <link rel="stylesheet" href="styles.css" />
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="brand">
+                <span class="pulse" aria-hidden="true"></span>
+                <h1>Self-hosted setup</h1>
+            </div>
+            <div class="topbar__right">
+                <span class="js-domain">numbis.com</span> &middot; 9 containers
+                &middot; 5 publieke diensten
+            </div>
+        </header>
+
+        <section>
+            <h2>Waar je naar kijkt</h2>
+            <p class="lede">
+                Alles hieronder draait als Docker-containers op hardware die ik
+                zelf beheer. Eén reverse proxy staat voor de deur, vraagt
+                automatisch TLS-certificaten aan en verdeelt het verkeer over
+                subdomeinen. De databases zitten op gesloten netwerken en zijn
+                van buitenaf niet te bereiken. Deze pagina is er zodat ik niet
+                moet uitleggen hoe het in elkaar zit &mdash; dat staat hier.
+            </p>
+        </section>
+
+        <section>
+            <h2>Schema</h2>
+            <p class="lede">
+                Diensten en netwerken. Gestreepte kaders zijn Docker-netwerken.
+            </p>
+
+            <figure class="schema">
+                <svg
+                    viewBox="0 0 960 690"
+                    role="img"
+                    aria-labelledby="schema-title schema-desc"
+                    xmlns="http://www.w3.org/2000/svg"
+                >
+                    <title id="schema-title">
+                        Netwerk- en dienstenschema van de setup
+                    </title>
+                    <desc id="schema-desc">
+                        Verkeer van het internet komt binnen op poort 80 en 443
+                        bij Traefik. Traefik stuurt het door naar vier diensten
+                        op het proxy-netwerk: de infopagina, Vaultwarden,
+                        Seafile en de Skinport-webapp. Seafile praat op een
+                        intern netwerk met een MariaDB-database en een
+                        Redis-cache. De Skinport-webapp praat op een intern
+                        netwerk met een MySQL-database; de Skinport-scanner zit
+                        op datzelfde interne netwerk, post naar de webapp en
+                        haalt via het default-netwerk data op bij de
+                        Skinport-API.
+                    </desc>
+
+                    <defs>
+                        <marker
+                            id="arrow"
+                            viewBox="0 0 10 10"
+                            refX="9"
+                            refY="5"
+                            markerWidth="6"
+                            markerHeight="6"
+                            orient="auto-start-reverse"
+                        >
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#8c8779" />
+                        </marker>
+                    </defs>
+
+                    <g
+                        font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+                        font-size="13"
+                    >
+                        <!-- internet -->
+                        <rect
+                            x="400"
+                            y="14"
+                            width="160"
+                            height="38"
+                            rx="8"
+                            fill="#f2f0e8"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="480"
+                            y="38"
+                            fill="#1b1a17"
+                            text-anchor="middle"
+                            font-weight="600"
+                        >
+                            Internet
+                        </text>
+
+                        <path
+                            d="M 480 52 V 88"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+                        <text x="490" y="74" fill="#6b6760" font-size="11">
+                            tcp/80 &rarr; tcp/443
+                        </text>
+
+                        <!-- traefik -->
+                        <rect
+                            x="30"
+                            y="92"
+                            width="850"
+                            height="58"
+                            rx="9"
+                            fill="#f2f0e8"
+                            stroke="#46443e"
+                            stroke-opacity="0.85"
+                        />
+                        <text
+                            x="46"
+                            y="116"
+                            fill="#1b1a17"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            traefik
+                        </text>
+                        <text x="46" y="136" fill="#6b6760" font-size="11">
+                            reverse proxy &middot; Let's Encrypt (HTTP-01)
+                            &middot; enkel 80/443 open op de host
+                        </text>
+                        <text
+                            x="864"
+                            y="116"
+                            fill="#6b6760"
+                            font-size="11"
+                            text-anchor="end"
+                        >
+                            dashboard op traefik-subdomein
+                        </text>
+                        <text
+                            x="864"
+                            y="134"
+                            fill="#6b6760"
+                            font-size="11"
+                            text-anchor="end"
+                        >
+                            achter basic auth
+                        </text>
+
+                        <!-- proxy-netwerk -->
+                        <rect
+                            x="30"
+                            y="192"
+                            width="850"
+                            height="104"
+                            rx="10"
+                            fill="none"
+                            stroke="#c6c1b4"
+                            stroke-dasharray="5 4"
+                        />
+                        <text x="42" y="211" fill="#6b6760" font-size="11">
+                            proxy
+                        </text>
+
+                        <path
+                            d="M 140 150 V 220"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+                        <path
+                            d="M 346 150 V 220"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+                        <path
+                            d="M 552 150 V 220"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+                        <path
+                            d="M 758 150 V 220"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+
+                        <rect
+                            x="42"
+                            y="224"
+                            width="196"
+                            height="58"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="56"
+                            y="248"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            info
+                        </text>
+                        <text x="56" y="266" fill="#6b6760" font-size="10.5">
+                            nginx &middot; deze pagina
+                        </text>
+
+                        <rect
+                            x="248"
+                            y="224"
+                            width="196"
+                            height="58"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="262"
+                            y="248"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            vaultwarden
+                        </text>
+                        <text x="262" y="266" fill="#6b6760" font-size="10.5">
+                            wachtwoordmanager
+                        </text>
+
+                        <rect
+                            x="454"
+                            y="224"
+                            width="196"
+                            height="58"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="468"
+                            y="248"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            seafile
+                        </text>
+                        <text x="468" y="266" fill="#6b6760" font-size="10.5">
+                            bestandssync &middot; WebDAV
+                        </text>
+
+                        <rect
+                            x="660"
+                            y="224"
+                            width="196"
+                            height="58"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#9a3b28"
+                            stroke-opacity="0.6"
+                        />
+                        <text
+                            x="674"
+                            y="248"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            skinport-web
+                        </text>
+                        <text x="674" y="266" fill="#9a3b28" font-size="10.5">
+                            eigen app &middot; basic auth
+                        </text>
+
+                        <!-- seafilenet -->
+                        <rect
+                            x="430"
+                            y="336"
+                            width="200"
+                            height="186"
+                            rx="10"
+                            fill="none"
+                            stroke="#c6c1b4"
+                            stroke-dasharray="5 4"
+                        />
+                        <text x="442" y="356" fill="#6b6760" font-size="11">
+                            seafilenet &middot; internal
+                        </text>
+                        <path
+                            d="M 552 282 V 330"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+
+                        <rect
+                            x="442"
+                            y="368"
+                            width="176"
+                            height="52"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="456"
+                            y="390"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            seafile-db
+                        </text>
+                        <text x="456" y="407" fill="#6b6760" font-size="10.5">
+                            MariaDB
+                        </text>
+
+                        <rect
+                            x="442"
+                            y="434"
+                            width="176"
+                            height="52"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="456"
+                            y="456"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            seafile-cache
+                        </text>
+                        <text x="456" y="473" fill="#6b6760" font-size="10.5">
+                            Redis
+                        </text>
+
+                        <!-- dbnet -->
+                        <rect
+                            x="664"
+                            y="336"
+                            width="216"
+                            height="186"
+                            rx="10"
+                            fill="none"
+                            stroke="#c6c1b4"
+                            stroke-dasharray="5 4"
+                        />
+                        <text x="676" y="356" fill="#6b6760" font-size="11">
+                            dbnet &middot; internal
+                        </text>
+                        <path
+                            d="M 758 282 V 330"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+
+                        <rect
+                            x="676"
+                            y="368"
+                            width="192"
+                            height="52"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="690"
+                            y="390"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            skinport-db
+                        </text>
+                        <text x="690" y="407" fill="#6b6760" font-size="10.5">
+                            MySQL &middot; niet publiek
+                        </text>
+
+                        <rect
+                            x="676"
+                            y="434"
+                            width="192"
+                            height="52"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="690"
+                            y="456"
+                            fill="#1b1a17"
+                            font-size="12.5"
+                            font-weight="600"
+                            font-family="ui-monospace, monospace"
+                        >
+                            skinport-scanner
+                        </text>
+                        <text x="690" y="473" fill="#6b6760" font-size="10.5">
+                            Node &middot; geen route van buiten
+                        </text>
+
+                        <!-- scanner -> web -->
+                        <path
+                            d="M 676 460 H 647 V 253 H 656"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+                        <text
+                            x="641"
+                            y="392"
+                            fill="#6b6760"
+                            font-size="10.5"
+                            text-anchor="middle"
+                            transform="rotate(-90 641 392)"
+                        >
+                            POST /api/socket
+                        </text>
+
+                        <!-- default / uitgaand -->
+                        <rect
+                            x="664"
+                            y="556"
+                            width="216"
+                            height="96"
+                            rx="10"
+                            fill="none"
+                            stroke="#c6c1b4"
+                            stroke-dasharray="5 4"
+                        />
+                        <text x="676" y="576" fill="#6b6760" font-size="11">
+                            default &middot; bridge
+                        </text>
+                        <path
+                            d="M 800 486 V 584"
+                            stroke="#8c8779"
+                            stroke-width="1.5"
+                            fill="none"
+                            marker-end="url(#arrow)"
+                        />
+                        <rect
+                            x="676"
+                            y="588"
+                            width="192"
+                            height="52"
+                            rx="8"
+                            fill="#f2f0e8"
+                            stroke="#c6c1b4"
+                        />
+                        <text
+                            x="690"
+                            y="610"
+                            fill="#1b1a17"
+                            font-size="12"
+                            font-family="ui-monospace, monospace"
+                        >
+                            api.skinport.com
+                        </text>
+                        <text x="690" y="627" fill="#6b6760" font-size="10.5">
+                            sale feed + sales history
+                        </text>
+
+                        <!-- legende -->
+                        <text x="30" y="576" fill="#6b6760" font-size="11">
+                            Gestreept = Docker-netwerk. internal betekent: geen
+                            route naar het internet,
+                        </text>
+                        <text x="30" y="596" fill="#6b6760" font-size="11">
+                            in geen van beide richtingen.
+                        </text>
+                        <text x="30" y="624" fill="#6b6760" font-size="11">
+                            Traefik zit zelf ook op het proxy-netwerk; het staat
+                            hier bovenaan
+                        </text>
+                        <text x="30" y="644" fill="#6b6760" font-size="11">
+                            omdat het de enige ingang is.
+                        </text>
+                    </g>
+                </svg>
+                <figcaption>
+                    Negen containers, vier netwerken. Enkel poort 80 en 443
+                    staan open op de host. Traefik kan uitsluitend bij de
+                    diensten op het <span class="mono">proxy</span>-netwerk:
+                    een container die daar niet op zit, kan nooit per ongeluk
+                    publiek worden. Het
+                    <span class="mono">default</span>-netwerk dient enkel voor
+                    uitgaand verkeer van de scanner.
+                </figcaption>
+            </figure>
+        </section>
+
+        <section>
+            <h2>Publieke diensten</h2>
+            <table>
+                <caption>
+                    Alles achter één reverse proxy, gesplitst per subdomein.
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Adres</th>
+                        <th scope="col">Container</th>
+                        <th scope="col">Waarvoor</th>
+                        <th scope="col">Afscherming</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="mono">
+                            info.<span class="js-domain">numbis.com</span>
+                        </td>
+                        <td class="mono">info</td>
+                        <td>Deze pagina: uitleg bij de setup.</td>
+                        <td><span class="tag">publiek, bewust</span></td>
+                    </tr>
+                    <tr>
+                        <td class="mono">
+                            vault.<span class="js-domain">numbis.com</span>
+                        </td>
+                        <td class="mono">vaultwarden</td>
+                        <td>
+                            Mijn wachtwoordmanager. Registratie staat uit, enkel
+                            op uitnodiging.
+                        </td>
+                        <td>
+                            <span class="tag tag--auth"
+                                >eigen login + admin-token</span
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">
+                            seafile.<span class="js-domain">numbis.com</span>
+                        </td>
+                        <td class="mono">seafile</td>
+                        <td>
+                            Bestandssync tussen laptop en telefoon, plus WebDAV.
+                            Vervangt bij mij Drive.
+                        </td>
+                        <td>
+                            <span class="tag tag--auth">eigen login</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">
+                            skinport.<span class="js-domain">numbis.com</span>
+                        </td>
+                        <td class="mono">skinport-web</td>
+                        <td>
+                            Zelfgeschreven app. Leest een live sale feed uit en
+                            geeft listings een score op basis van hun
+                            prijsgeschiedenis.
+                        </td>
+                        <td>
+                            <span class="tag tag--auth">basic auth</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">
+                            traefik.<span class="js-domain">numbis.com</span>
+                        </td>
+                        <td class="mono">traefik</td>
+                        <td>
+                            Dashboard van de proxy: welke routers, services en
+                            certificaten er bestaan.
+                        </td>
+                        <td>
+                            <span class="tag tag--auth">basic auth</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Niet publiek</h2>
+            <table>
+                <caption>
+                    Deze containers hebben geen router in Traefik en zijn van
+                    buitenaf niet bereikbaar.
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Container</th>
+                        <th scope="col">Netwerk</th>
+                        <th scope="col">Waarvoor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="mono">seafile-db</td>
+                        <td class="mono">seafilenet</td>
+                        <td>MariaDB met de drie databases van Seafile.</td>
+                    </tr>
+                    <tr>
+                        <td class="mono">seafile-cache</td>
+                        <td class="mono">seafilenet</td>
+                        <td>
+                            Redis. Vanaf Seafile 13 nodig voor metadata en
+                            zoeken.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">skinport-db</td>
+                        <td class="mono">dbnet</td>
+                        <td>
+                            MySQL met de prijsgeschiedenis per item over 24u, 7,
+                            30 en 90 dagen.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">skinport-scanner</td>
+                        <td class="mono">dbnet + default</td>
+                        <td>
+                            Node-proces op de websocket van Skinport. Schrijft
+                            prijsgeschiedenis weg en post nieuwe listings naar
+                            de webapp.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Netwerken</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Netwerk</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Wie erop zit, en waarom</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="mono">proxy</td>
+                        <td><span class="tag">external</span></td>
+                        <td>
+                            Traefik en de publieke diensten. Buiten dit netwerk
+                            kan Traefik niets bereiken, dus een container die
+                            hier niet op zit kan nooit per ongeluk publiek
+                            worden.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">seafilenet</td>
+                        <td><span class="tag">internal</span></td>
+                        <td>
+                            Seafile met zijn database en cache. Geen route naar
+                            of van het internet.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">dbnet</td>
+                        <td><span class="tag">internal</span></td>
+                        <td>
+                            De Skinport-app met zijn database en de scanner. Ook
+                            hier geen internet.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="mono">default</td>
+                        <td><span class="tag">bridge</span></td>
+                        <td>
+                            Enkel voor uitgaand verkeer van de scanner naar de
+                            Skinport-API. De database zit er bewust niet op.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Hoe het in elkaar zit</h2>
+            <div class="cards">
+                <article class="card">
+                    <h3>TLS</h3>
+                    <p>
+                        Traefik vraagt zelf certificaten aan bij Let's Encrypt
+                        via de HTTP-01-challenge en bewaart ze in een named
+                        volume. Poort 80 doet niets anders dan doorsturen naar
+                        443.
+                    </p>
+                </article>
+                <article class="card">
+                    <h3>Routing</h3>
+                    <p>
+                        Traefik leest de Docker-socket read-only uit en pikt
+                        enkel containers op die er met een label expliciet om
+                        vragen. Een nieuwe dienst heeft dus geen aanpassing aan
+                        de proxy nodig.
+                    </p>
+                </article>
+                <article class="card">
+                    <h3>Eén stack per map</h3>
+                    <p>
+                        Elke dienst heeft zijn eigen map met compose-file en
+                        <code>.env</code>. De root-compose plakt ze met
+                        <code>include</code> aan elkaar, zodat
+                        <code>docker compose up -d</code> het geheel start.
+                    </p>
+                </article>
+                <article class="card">
+                    <h3>Secrets</h3>
+                    <p>
+                        Geen enkel wachtwoord staat in de repository. Per stack
+                        is er een <code>env.example</code> met de commando's om
+                        de waarden te genereren; de echte
+                        <code>.env</code> wordt genegeerd door git.
+                    </p>
+                </article>
+                <article class="card">
+                    <h3>Vaste versies</h3>
+                    <p>
+                        Images zijn op versie gepind in plaats van op
+                        <code>latest</code>, zodat een herbouw over een maand
+                        hetzelfde oplevert als vandaag.
+                    </p>
+                </article>
+                <article class="card">
+                    <h3>Logrotatie</h3>
+                    <p>
+                        Elke container is begrensd op drie logbestanden van 10
+                        MB. Zonder die limiet loopt een chatty container de
+                        schijf vol.
+                    </p>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <h2>Bestandsstructuur</h2>
+            <pre class="tree">
+<b>docker-compose.yaml</b>      include van alle stacks
+<b>.env</b>                     DOMAIN + ACME_EMAIL        (niet in git)
+<b>traefik/</b>
+    docker-compose.yml
+    users                bcrypt-hashes voor basic auth  (niet in git)
+    users.example
+<b>static/</b>
+    docker-compose.yml
+    html/                enkel deze map wordt geserveerd
+        index.html
+        styles.css
+<b>vaultwarden/</b>
+    docker-compose.yml
+    .env                 (niet in git)
+    env.example
+<b>seafile/</b>
+    docker-compose.yml
+    .env                 (niet in git)
+    env.example
+<b>API-skinport/</b>           git submodule, eigen repo
+    docker-compose.yml
+    DB/initDB.sql
+    FLASK/               webapp, Dockerfile
+    JS/                  scanner, Dockerfile</pre
+            >
+        </section>
+
+        <section>
+            <h2>Nog te doen</h2>
+            <p class="lede">
+                Eerlijk is eerlijk, dit staat nog open:
+            </p>
+            <ul class="plain">
+                <li>
+                    <span class="tag tag--todo">backup</span> Een nachtelijke,
+                    versleutelde backup van de volumes en een databasedump naar
+                    externe opslag, plus een geteste restore. Dit is de
+                    eerstvolgende stap.
+                </li>
+                <li>
+                    <span class="tag tag--todo">deploy</span> Een pipeline die
+                    op een push naar main de images bouwt en de nieuwe versie
+                    uitrolt. Nu is dat nog een
+                    <code>git pull</code> en <code>docker compose up -d</code>
+                    op de server.
+                </li>
+                <li>
+                    <span class="tag tag--todo">auth</span> Basic auth
+                    vervangen door een echte identity provider met single
+                    sign-on over de diensten heen.
+                </li>
+            </ul>
+        </section>
+
+        <footer>
+            <p>
+                Statische pagina, geserveerd door nginx uit een read-only
+                volume. Geen tracking, geen externe scripts, geen cookies.
+            </p>
+        </footer>
+
+        <script>
+            // De pagina hoort niet te weten op welk domein ze staat: leid het
+            // af uit de hostname, zodat een wijziging van DOMAIN niets breekt.
+            (function () {
+                var parts = location.hostname.split(".");
+                if (parts.length < 2) return;
+                var apex = parts.slice(1).join(".");
+                if (!apex) return;
+                document.querySelectorAll(".js-domain").forEach(function (el) {
+                    el.textContent = apex;
+                });
+            })();
+        </script>
+    </body>
+</html>
