@@ -44,17 +44,30 @@ jobs:
                     --exclude='.github/' \
                     --exclude='.env' \
                     --exclude='traefik/users' \
+                    --exclude='backup/.env' \
+                    --exclude='.deployed-version' \
                     --exclude='jellyfin/media/' \
                     --exclude='__pycache__/' \
                     --exclude='node_modules/' \
                     ./ "$DEPLOY_DIR/"
+
+            - name: Noteer welke versie er draait
+              run: |
+                  set -euo pipefail
+                  # De rsync hierboven laat .git weg, dus de backup kan de
+                  # commit-SHA nergens anders vandaan halen dan hier.
+                  {
+                      echo "commit:    $GITHUB_SHA"
+                      echo "submodule: $(git -C API-skinport rev-parse HEAD 2>/dev/null || echo onbekend)"
+                      echo "deployed:  $(date -Is)"
+                  } > "$DEPLOY_DIR/.deployed-version"
 
             - name: Controleer dat de secrets aanwezig zijn
               run: |
                   set -euo pipefail
                   cd "$DEPLOY_DIR"
                   missing=0
-                  for f in .env cloudflared/.env API-skinport/.env vaultwarden/.env traefik/users; do
+                  for f in .env cloudflared/.env API-skinport/.env vaultwarden/.env traefik/users backup/.env; do
                       if [ ! -s "$f" ]; then
                           echo "::error::$f ontbreekt of is leeg op de server"
                           missing=1
@@ -80,7 +93,11 @@ jobs:
               run: |
                   set -euo pipefail
                   cd "$DEPLOY_DIR"
-                  docker compose up -d --build --remove-orphans
+                  # Dezelfde lock als de backupscripts. Zonder dit kan een push
+                  # de database herstarten terwijl de nachtelijke dump loopt,
+                  # en laat een afgebroken borg-run een stale lock achter.
+                  flock -w 1800 /var/lock/devops-project.lock \
+                      docker compose up -d --build --remove-orphans
 
             - name: Wacht tot alles gezond is
               run: |

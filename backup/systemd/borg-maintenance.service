@@ -1,0 +1,15 @@
+[Unit]
+Description=Wekelijkse borg check plus restore-test
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=@BACKUP_DIR@/maintenance.sh
+TimeoutStartSec=4h
+Nice=15
+IOSchedulingClass=idle
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

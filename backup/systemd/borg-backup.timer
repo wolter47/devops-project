@@ -1,0 +1,12 @@
+[Unit]
+Description=Draait de Borg-backup elke nacht om 03:00
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=900
+# Stond de machine uit om 03:00, draai dan alsnog bij de eerstvolgende start.
+Persistent=true
+Unit=borg-backup.service
+
+[Install]
+WantedBy=timers.target

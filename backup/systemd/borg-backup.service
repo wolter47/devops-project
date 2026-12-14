@@ -1,0 +1,16 @@
+[Unit]
+Description=Nachtelijke Borg-backup van de self-hosted stack
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=@BACKUP_DIR@/backup.sh
+TimeoutStartSec=2h
+# De backup mag de draaiende diensten niet in de weg zitten.
+Nice=10
+IOSchedulingClass=idle
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
