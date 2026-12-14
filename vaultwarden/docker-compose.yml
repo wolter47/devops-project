@@ -13,11 +13,18 @@ services:
             ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
         volumes:
             - vaultwarden_data:/data
+        security_opt:
+            - no-new-privileges:true
         labels:
             traefik.enable: "true"
             traefik.http.routers.vault.rule: "Host(`vault.${DOMAIN}`)"
             traefik.http.services.vault.loadbalancer.server.port: "80"
         networks: [proxy]
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
 
 volumes:
     vaultwarden_data:
