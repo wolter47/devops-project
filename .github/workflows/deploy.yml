@@ -1,0 +1,124 @@
+name: deploy
+
+# Push naar master rolt de stack uit. De runner draait op de server zelf en
+# maakt een uitgaande verbinding naar GitHub, net zoals cloudflared dat doet:
+# er hoeft geen enkele poort open te staan om dit te laten werken.
+on:
+    push:
+        branches: [master]
+    # Handmatig kunnen herdraaien zonder lege commit.
+    workflow_dispatch:
+
+# Twee pushes kort na elkaar mogen elkaar niet in de voeten lopen tijdens een
+# docker compose up. Nieuwe run wacht, lopende run wordt niet afgebroken.
+concurrency:
+    group: deploy
+    cancel-in-progress: false
+
+env:
+    # Waar de stack op de server leeft. Dit is NIET de werkmap van de runner:
+    # die wordt bij elke run leeggemaakt, en hier staan je .env-bestanden.
+    DEPLOY_DIR: /srv/devops-project
+
+jobs:
+    deploy:
+        runs-on: [self-hosted, linux]
+        timeout-minutes: 20
+
+        steps:
+            - name: Checkout (inclusief submodule)
+              uses: actions/checkout@v4
+              with:
+                  submodules: recursive
+                  fetch-depth: 1
+
+            - name: Synchroniseer naar de deploy-map
+              run: |
+                  set -euo pipefail
+                  mkdir -p "$DEPLOY_DIR"
+                  # --delete ruimt weggehaalde bestanden op, maar raakt niets
+                  # aan wat hieronder uitgesloten is: secrets en media blijven
+                  # staan. Zonder deze excludes wist een deploy je .env-files.
+                  rsync -a --delete \
+                    --exclude='.git/' \
+                    --exclude='.github/' \
+                    --exclude='.env' \
+                    --exclude='traefik/users' \
+                    --exclude='jellyfin/media/' \
+                    --exclude='__pycache__/' \
+                    --exclude='node_modules/' \
+                    ./ "$DEPLOY_DIR/"
+
+            - name: Controleer dat de secrets aanwezig zijn
+              run: |
+                  set -euo pipefail
+                  cd "$DEPLOY_DIR"
+                  missing=0
+                  for f in .env cloudflared/.env API-skinport/.env vaultwarden/.env traefik/users; do
+                      if [ ! -s "$f" ]; then
+                          echo "::error::$f ontbreekt of is leeg op de server"
+                          missing=1
+                      fi
+                  done
+                  [ "$missing" -eq 0 ]
+
+            - name: Valideer de compose-configuratie
+              run: |
+                  set -euo pipefail
+                  cd "$DEPLOY_DIR"
+                  # Faalt vóór we iets herstarten als een include of een
+                  # variabele stuk is. --quiet: anders staan je secrets in de log.
+                  docker compose config --quiet
+
+            - name: Haal gepinde images op
+              run: |
+                  set -euo pipefail
+                  cd "$DEPLOY_DIR"
+                  docker compose pull --ignore-buildable
+
+            - name: Bouw en start
+              run: |
+                  set -euo pipefail
+                  cd "$DEPLOY_DIR"
+                  docker compose up -d --build --remove-orphans
+
+            - name: Wacht tot alles gezond is
+              run: |
+                  set -euo pipefail
+                  cd "$DEPLOY_DIR"
+                  # Containers met een healthcheck moeten healthy worden; de
+                  # rest moet minstens draaien. Na 3 minuten geven we op en
+                  # faalt de run, zodat je het in GitHub ziet staan.
+                  #
+                  # Via docker inspect in plaats van het uitvoerformaat van
+                  # compose ps: dat eerste is stabiel over versies heen.
+                  for _ in $(seq 1 36); do
+                      pending=""
+                      for id in $(docker compose ps -qa); do
+                          name=$(docker inspect -f '{{.Name}}' "$id")
+                          state=$(docker inspect -f '{{.State.Status}}' "$id")
+                          health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")
+                          if [ "$state" != "running" ] || [ "$health" = "unhealthy" ] || [ "$health" = "starting" ]; then
+                              pending="$pending ${name#/}($state/$health)"
+                          fi
+                      done
+                      if [ -z "$pending" ]; then
+                          echo "Alles draait en is gezond."
+                          exit 0
+                      fi
+                      echo "Wachten op:$pending"
+                      sleep 5
+                  done
+                  echo "::error::Niet gezond geworden binnen 3 minuten:"
+                  docker compose ps
+                  exit 1
+
+            - name: Ruim oude images op
+              if: always()
+              run: docker image prune -f
+
+            - name: Toon de draaiende stack
+              if: always()
+              run: |
+                  cd "$DEPLOY_DIR"
+                  docker compose ps
